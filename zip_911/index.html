@@ -1,0 +1,3197 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta name="google-site-verification" content="n-w1NFy3v9QYsijpjdmFvbEa3eKgJIdOAcYDTdkDJpI" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Play Ron's 911 Dispatch Simulator — manage emergency calls, route police, fire, and EMS units across a live tactical city map." />
+  <meta property="og:title" content="Ron's 911 Dispatch Simulator" />
+  <meta property="og:description" content="Manage emergency calls and route units across a live tactical city map." />
+  <meta property="og:url" content="https://ron-911-dispatch-simulator.netlify.app/" />
+  <meta property="og:image" content="https://ron-911-dispatch-simulator.netlify.app/logo.png" />
+  <title>Ron's 911 Dispatch Simulator</title>
+  <link rel="icon" type="image/png" href="logo.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    @keyframes pulseRing {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.12); opacity: 0.75; }
+    }
+    .animate-ring { animation: pulseRing 1.2s infinite ease-in-out; }
+    .top-bar-transition { transition: max-height 0.35s ease, opacity 0.25s ease, padding 0.35s ease; }
+    .top-bar-hidden { max-height: 0; opacity: 0; overflow: hidden; padding-top: 0; padding-bottom: 0; }
+    .top-bar-visible { max-height: 240px; opacity: 1; }
+    .scanline-overlay {
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+      background-size: 100% 4px;
+    }
+
+    /* High-visibility, easy-to-grab scrollbars for Chrome & Microsoft Edge */
+    * {
+      scrollbar-width: auto;
+      scrollbar-color: #475569 #0f172a;
+    }
+    ::-webkit-scrollbar { width: 10px; height: 10px; }
+    ::-webkit-scrollbar-track { background: #0f172a; border-radius: 5px; }
+    ::-webkit-scrollbar-thumb {
+      background: #475569;
+      border-radius: 5px;
+      border: 2px solid #0f172a;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    ::-webkit-scrollbar-thumb:active { background: #38bdf8; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-cyan-500 selection:text-white">
+
+  <!-- SLIDING TOP INCOMING CALL BAR -->
+  <div id="topCallBar" class="top-bar-transition top-bar-hidden bg-gradient-to-r from-red-950 via-rose-900 to-red-950 border-b border-red-500/70 shadow-2xl z-50">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-full bg-red-600/30 border border-red-400 flex items-center justify-center animate-ring">
+          <i class="fa-solid fa-phone-volume text-red-300 text-base"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span id="topBarTrunkTag" class="text-[10px] font-mono uppercase tracking-widest px-1.5 py-0.5 rounded bg-red-600 text-white font-bold">Incoming 911 Trunk</span>
+            <span id="callPriorityBadge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40">Priority: --</span>
+          </div>
+          <p id="callerNameHeader" class="text-sm sm:text-base font-bold text-white tracking-wide">Caller ID: Unknown</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-2 sm:space-x-3">
+        <div id="incomingCallTimer" class="hidden font-mono text-xs bg-black/50 px-2.5 py-1 rounded border border-red-400/30 text-red-200">
+          Line Timeout: <span id="callCountdown" class="font-bold text-white">00:35</span>
+        </div>
+        <button id="pickupCallBtn" onclick="pickupIncomingLine()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 min-h-[44px] rounded-lg text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-emerald-950 transition active:scale-95 whitespace-nowrap">
+          <i class="fa-solid fa-phone"></i> Pick Up Call
+        </button>
+        <button id="hangupCallBtn" onclick="hangupCurrentLine()" class="hidden bg-rose-600 hover:bg-rose-500 text-white font-bold px-3.5 py-2 min-h-[44px] rounded-lg text-xs sm:text-sm flex items-center gap-1.5 shadow-lg shadow-rose-950 transition active:scale-95 whitespace-nowrap">
+          <i class="fa-solid fa-phone-slash"></i> Close Line
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIRST-TIME DISPATCHER INTERACTIVE HANDS-ON TRAINING COACH CARD -->
+  <div id="tutorialModalOverlay" class="hidden fixed bottom-16 inset-x-2 md:inset-x-auto md:bottom-4 md:right-4 z-50 w-auto md:max-w-md bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-xl shadow-2xl shadow-cyan-950/60 p-3 text-xs">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0 flex-1">
+        <div id="tutorialStepIconBox" class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/60 flex items-center justify-center text-cyan-300 text-xs shrink-0">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span id="tutorialStepBadge" class="px-2 py-0.5 rounded bg-cyan-900/90 border border-cyan-500/50 text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold whitespace-nowrap shrink-0">Step 1/8</span>
+            <h3 id="tutorialStepTitle" class="font-bold text-slate-100 text-xs truncate">Welcome to CAD Training</h3>
+          </div>
+        </div>
+      </div>
+
+      <button id="tutorialMinimizeBtn" onclick="toggleTutorialMinimize()" aria-label="Minimize or Expand Training Coach" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-2.5 py-1.5 rounded-full text-xs font-mono font-bold whitespace-nowrap shrink-0 flex items-center gap-1 transition active:scale-95">
+        <i id="tutorialMinimizeIcon" class="fa-solid fa-minus"></i>
+        <span id="tutorialMinimizeLabel" class="text-[11px]">Hide</span>
+      </button>
+    </div>
+
+    <div id="tutorialCardBody" class="mt-2.5 space-y-2.5">
+      <div id="tutorialSpotlightHint" class="flex items-start gap-2 bg-cyan-950/70 border border-cyan-500/40 rounded-lg px-2.5 py-2 text-[11px] font-mono text-cyan-200">
+        <i class="fa-solid fa-hand-pointer text-cyan-400 mt-0.5 shrink-0"></i>
+        <span id="tutorialSpotlightText" class="leading-snug">Action required: Click "Start Shift" at top right</span>
+      </div>
+
+      <div id="tutorialStepBody" class="text-[11px] text-slate-300 leading-relaxed space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/90">
+        <div id="tutorialProgressDots" class="flex items-center space-x-1"></div>
+
+        <div class="flex flex-wrap items-center gap-2 ml-auto">
+          <button id="tutorialPrevBtn" onclick="prevTutorialStep()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1.5 rounded-lg text-xs transition active:scale-95 whitespace-nowrap">
+            <i class="fa-solid fa-arrow-left mr-1"></i> Back
+          </button>
+          <button id="tutorialNextBtn" onclick="nextTutorialStep()" class="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-cyan-950 transition active:scale-95 whitespace-nowrap">
+            Next <i class="fa-solid fa-arrow-right ml-1"></i>
+          </button>
+          <button onclick="exitTutorialMode(true)" aria-label="Exit Training Mode" class="text-xs font-mono font-bold text-amber-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-700 border border-slate-700 transition whitespace-nowrap">
+            <span class="hidden sm:inline">Exit Training Mode</span><span class="sm:hidden">Exit</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- STICKY CAD HEADER + TABS (wraps cleanly at 1366px and 125%/150% zoom) -->
+  <div class="sticky top-0 z-40">
+    <header class="bg-slate-900 border-b border-slate-800 px-2.5 py-1.5 shadow-md">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-1.5 md:gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="bg-cyan-500/10 border border-cyan-500/40 p-0.5 rounded-lg shrink-0 overflow-hidden">
+            <img src="logo.png" alt="Metro 911 Logo" class="w-7 h-7 sm:w-8 sm:h-8 object-contain rounded" />
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-xs sm:text-sm font-extrabold tracking-wider uppercase text-slate-100 flex flex-wrap items-center gap-1.5 sm:gap-2">
+              Metro 911 <span class="hidden sm:inline">Dispatch</span> <span class="text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-700/50 px-1.5 sm:px-2 py-0.5 rounded">SECTOR 1</span>
+            </h1>
+            <p class="hidden sm:block text-[11px] text-slate-400 font-mono">Emergency Response &amp; Fleet Control</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
+          <!-- TELEMETRY STRIP -->
+          <div class="flex flex-wrap items-center gap-1.5 md:gap-2 text-xs font-mono bg-slate-950 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg border border-slate-800">
+            <div class="hidden md:block">
+              <span class="text-slate-500 block text-[9px] uppercase">Shift Clock</span>
+              <span id="shiftClock" class="font-bold text-cyan-300 text-xs">08:00 AM</span>
+            </div>
+            <div class="hidden md:block h-6 w-px bg-slate-800"></div>
+            <div class="hidden md:block">
+              <span class="text-slate-500 block text-[9px] uppercase">Open Pins</span>
+              <span id="openPinsCount" class="font-bold text-rose-400 text-xs">0 Active</span>
+            </div>
+            <div class="hidden md:block h-6 w-px bg-slate-800"></div>
+            <div>
+              <span class="text-slate-500 hidden md:block text-[9px] uppercase">Score Points</span>
+              <span id="scoreDisplay" class="font-bold text-amber-400 text-xs whitespace-nowrap">250 PTS</span>
+            </div>
+            <div class="hidden md:block h-6 w-px bg-slate-800"></div>
+            <div class="hidden md:block">
+              <span class="text-slate-500 block text-[9px] uppercase">Resolved</span>
+              <span id="resolvedCount" class="font-bold text-emerald-400 text-xs">0 Calls</span>
+            </div>
+          </div>
+
+          <!-- GUEST / SUPABASE AUTH STATUS PILL -->
+          <div id="authStatusPill" class="flex flex-wrap items-center gap-1.5 bg-slate-950 border border-slate-800 px-2 md:px-2.5 py-1 md:py-1.5 rounded-lg">
+            <span id="authStatusBadge" class="text-[11px] font-mono text-slate-300 flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
+              <span class="hidden sm:inline">Guest Mode (Local Save)</span>
+              <span class="sm:hidden">Guest</span>
+            </span>
+            <button id="authActionBtn" onclick="openAuthModal()" class="bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 px-2 md:px-2.5 py-1 md:py-1.5 rounded text-xs font-bold transition whitespace-nowrap">
+              <span class="hidden sm:inline">Sign In / Save</span><span class="sm:hidden">Sign In</span>
+            </button>
+          </div>
+
+          <!-- REPLAY TUTORIAL BUTTON -->
+          <button id="tutorialReplayBtn" onclick="openTutorialModal(0)" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition" title="Open Interactive Training">
+            <i class="fa-solid fa-circle-question"></i> <span class="hidden sm:inline">Training</span>
+          </button>
+
+          <!-- AUDIO TOGGLE -->
+          <button id="audioToggleBtn" onclick="toggleAudio()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg border border-slate-700 transition text-xs" title="Toggle Radio/Phone Sounds">
+            <i id="audioIcon" class="fa-solid fa-volume-high text-emerald-400"></i>
+          </button>
+
+          <!-- START / PAUSE SHIFT -->
+          <button id="shiftToggleBtn" onclick="toggleShift()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs tracking-wider uppercase transition shadow-md shadow-emerald-950 active:scale-95 flex items-center gap-1.5 whitespace-nowrap">
+            <i class="fa-solid fa-play"></i> <span id="shiftBtnText">Start Shift</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- DESKTOP NAVIGATION TABS BAR -->
+    <nav class="hidden md:block bg-slate-900/90 border-b border-slate-800 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-2.5 py-1.5 flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="switchTab('activeCall')" id="tab-activeCall" class="nav-tab bg-cyan-950/60 text-cyan-400 border-b-2 border-cyan-400 px-2.5 py-1.5 rounded-t-lg text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-headset text-cyan-400"></i> Active Call
+            <span id="callBadge" class="hidden bg-rose-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">1</span>
+          </button>
+          <button onclick="switchTab('liveMap')" id="tab-liveMap" class="nav-tab text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-t-lg text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-map-location-dot text-emerald-400"></i> Live Tactical Map
+            <span id="mapPinBadge" class="hidden bg-rose-600 text-white text-[10px] px-1.5 py-0.2 rounded-full font-bold">0</span>
+          </button>
+          <button onclick="switchTab('vehicles')" id="tab-vehicles" class="nav-tab text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-t-lg text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-truck-medical"></i> Fleet
+            <span id="fleetCountBadge" class="bg-slate-800 text-slate-300 text-[10px] px-1.5 py-0.2 rounded-full font-mono">4</span>
+          </button>
+          <button onclick="switchTab('building')" id="tab-building" class="nav-tab text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-t-lg text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-building-shield"></i> Station HQ
+          </button>
+          <button onclick="switchTab('shop')" id="tab-shop" class="nav-tab text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-t-lg text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-cart-shopping"></i> Shop
+          </button>
+          <button onclick="switchTab('callLog')" id="tab-callLog" class="nav-tab text-slate-400 hover:text-slate-200 px-2.5 py-1.5 rounded-t-lg text-xs font-semibold flex items-center gap-2 transition">
+            <i class="fa-solid fa-clipboard-list"></i> Call Log
+          </button>
+        </div>
+      </div>
+    </nav>
+  </div>
+
+  <!-- MAIN WORKSPACE CONTAINER -->
+  <main class="max-w-7xl mx-auto w-full flex-1 min-h-0 p-3 sm:p-4 pb-24 md:pb-4 flex flex-col">
+
+    <div id="toastContainer" class="fixed top-20 inset-x-2 sm:inset-x-auto sm:right-4 z-[60] flex flex-col space-y-2 pointer-events-none sm:max-w-sm"></div>
+
+    <!-- 1. TAB: ACTIVE CALL VIEW -->
+    <div id="view-activeCall" class="tab-panel flex-1 min-h-0 flex flex-col space-y-4">
+      <div id="idleCallPlaceholder" class="flex-1 min-h-0 bg-slate-900/60 border border-slate-800 rounded-xl p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 my-auto">
+        <div class="w-16 h-16 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-500 text-2xl">
+          <i class="fa-solid fa-radio"></i>
+        </div>
+        <div class="max-w-md space-y-1">
+          <h3 class="text-base sm:text-lg font-bold text-slate-200">Dispatch Trunk Lines Ready</h3>
+          <p class="text-xs sm:text-sm text-slate-400">Press <strong class="text-emerald-400 font-semibold">"Start Shift"</strong> to receive calls. Accepted calls pin onto the <strong class="text-cyan-400">Live Tactical Map</strong> with a priority deadline so you can dispatch immediately or wait for returning units.</p>
+        </div>
+      </div>
+
+      <div id="activeCallWorkspace" class="hidden flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- LEFT 5 COLS (DESKTOP) / BOTTOM (MOBILE): INCIDENT INTAKE FORM -->
+        <div id="intakeFormCard" class="order-2 lg:order-1 lg:col-span-5 flex flex-col space-y-4 min-h-0">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3.5 shadow-lg flex flex-col flex-1 min-h-0">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5 shrink-0">
+              <span id="intakeFormHeader" class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                <i class="fa-solid fa-file-invoice"></i> Incident Intake Form
+              </span>
+              <span id="callIdTag" class="text-[10px] font-mono bg-slate-950 px-2 py-0.5 rounded text-slate-400 border border-slate-800">ID: ---</span>
+            </div>
+
+            <div class="space-y-2 text-xs shrink-0">
+              <div>
+                <label class="text-[10px] uppercase font-mono text-slate-400 block mb-0.5">Caller / Unit ID</label>
+                <input type="text" id="formCaller" readonly class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-slate-200 font-medium focus:outline-none" value="-- Awaiting Input --">
+              </div>
+
+              <div>
+                <label class="text-[10px] uppercase font-mono text-slate-400 block mb-0.5">Location / Address</label>
+                <input type="text" id="formLocation" readonly class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-slate-200 font-medium focus:outline-none" value="-- Awaiting Input --">
+              </div>
+
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label class="text-[10px] uppercase font-mono text-slate-400 block mb-0.5">Incident Type</label>
+                  <input type="text" id="formType" readonly class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-slate-200 font-medium focus:outline-none" value="-- Awaiting Input --">
+                </div>
+                <div>
+                  <label class="text-[10px] uppercase font-mono text-slate-400 block mb-0.5">Priority &amp; Window</label>
+                  <input type="text" id="formSeverity" readonly class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-amber-300 font-bold focus:outline-none" value="-- Awaiting Input --">
+                </div>
+              </div>
+
+              <div>
+                <label class="text-[10px] uppercase font-mono text-slate-400 block mb-0.5">Recommended Response</label>
+                <div id="formRecommended" class="w-full bg-slate-950 border border-slate-800 rounded px-3 py-1.5 text-amber-300 font-mono text-[11px]">
+                  -- Query caller dialogue to clarify requirements --
+                </div>
+              </div>
+            </div>
+
+            <!-- BACKUP ESCALATION ALERT BANNER -->
+            <div id="escalationAlertBox" class="hidden bg-red-950/80 border border-red-600/80 rounded-lg p-3 space-y-1.5 shrink-0">
+              <div class="flex items-center justify-between text-xs text-red-300 font-bold">
+                <span><i class="fa-solid fa-triangle-exclamation text-red-400"></i> SECONDARY BACKUP REQUEST</span>
+                <span id="escalationTimerText" class="font-mono text-white bg-red-900 px-2 py-0.5 rounded">01:00</span>
+              </div>
+              <p id="escalationMsg" class="text-xs text-red-100 font-sans">Units on scene require immediate secondary support!</p>
+            </div>
+
+            <!-- UNIT DISPATCH SELECTOR -->
+            <div class="pt-3 border-t border-slate-800 space-y-2 flex-1 min-h-0 flex flex-col">
+              <div class="flex items-center justify-between shrink-0">
+                <span class="text-xs font-bold text-slate-300">Dispatch Available Units</span>
+                <span class="text-[10px] text-slate-500 font-mono">Or defer &amp; dispatch from Map</span>
+              </div>
+              
+              <div id="dispatchUnitsList" class="space-y-1.5 flex-1 min-h-[150px] max-h-[32vh] overflow-y-auto pr-1 text-xs"></div>
+
+              <div class="grid grid-cols-2 gap-2 mt-2 shrink-0">
+                <button id="formDispatchBtn" onclick="executeDispatchFromForm()" class="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-2.5 px-3 min-h-[44px] rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-cyan-950 transition active:scale-95 flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-paper-plane"></i> Dispatch Now
+                </button>
+                <button id="pinAndWaitBtn" onclick="deferToMapQueue()" class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/40 font-bold py-2.5 px-3 min-h-[44px] rounded-lg text-xs uppercase tracking-wider transition active:scale-95 flex items-center justify-center gap-1.5">
+                  <i class="fa-solid fa-map-pin"></i> Pin &amp; Wait
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT 7 COLS (DESKTOP) / TOP (MOBILE): PROPORTIONAL DIALOGUE STREAM & TACTICAL CITY PREVIEW -->
+        <div class="order-1 lg:order-2 lg:col-span-7 flex flex-col gap-4 min-h-0">
+          <!-- Proportional viewport height: generous at 100% zoom, scales naturally at 125%/150% zoom -->
+          <div id="dialogueTerminalCard" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col h-[42vh] min-h-[240px] shrink-0 overflow-hidden shadow-lg">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-2 shrink-0">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+                <i class="fa-solid fa-comments"></i> Caller &amp; Radio Stream
+              </span>
+              <div class="flex items-center space-x-2 text-[10px]">
+                <span class="text-slate-400">Line Status:</span>
+                <span id="callerMoodBadge" class="bg-amber-950 text-amber-300 border border-amber-800 px-2 py-0.5 rounded font-mono font-semibold">Connected</span>
+              </div>
+            </div>
+
+            <div id="dialogueChatHistory" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1 text-xs font-sans">
+              <p class="text-slate-500 italic text-center py-4">Click an operational question below to query...</p>
+            </div>
+
+            <div id="dialogueOptionsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 pt-2 border-t border-slate-800 mt-2 shrink-0"></div>
+          </div>
+
+          <div id="tacticalPreviewCard" class="hidden md:flex flex-col bg-slate-900 border border-slate-800 rounded-xl p-3 flex-1 min-h-[210px]">
+            <div class="flex justify-between items-center mb-2 shrink-0">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+                  <i class="fa-solid fa-map"></i> Tactical City Preview
+                </span>
+                <span class="text-[9px] font-mono bg-emerald-950 text-emerald-400 px-1.5 py-0.5 rounded border border-emerald-800">SYNCED VECTOR</span>
+              </div>
+              <button onclick="switchTab('liveMap')" class="text-[10px] font-mono bg-cyan-950 text-cyan-400 hover:bg-cyan-900 px-2.5 py-1 rounded border border-cyan-800 flex items-center gap-1 transition">
+                <i class="fa-solid fa-up-right-and-down-left-from-center"></i> Expand Full Map
+              </button>
+            </div>
+            
+            <div id="tacticalPreviewCanvasWrap" class="flex-1 relative bg-slate-950 rounded-lg border border-slate-800 overflow-hidden min-h-[160px]">
+              <canvas id="previewFallbackCanvas" class="w-full h-full absolute inset-0 z-0"></canvas>
+              <div class="scanline-overlay absolute inset-0 pointer-events-none z-10"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. TAB: DEDICATED LIVE TACTICAL ROAD MAP -->
+    <div id="view-liveMap" class="tab-panel hidden flex-1 min-h-0 flex flex-col space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-800 pb-3 gap-2 shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+            <i class="fa-solid fa-map-location-dot text-emerald-400"></i> Metro Tactical Road &amp; Priority Dispatch Map
+          </h2>
+          <p class="text-xs text-slate-400">Select an active incident pin from the dropdown or click a pin on the map, check available units, and dispatch before its priority window expires.</p>
+        </div>
+        <div class="flex items-center space-x-3 text-xs font-mono">
+          <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> Police</span>
+          <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-red-500"></span> Fire</span>
+          <span class="flex items-center gap-1.5 text-slate-300"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> EMS</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1 min-h-[320px] lg:h-[calc(100vh-220px)]">
+        <!-- LEFT 8 COLS: FULL HIGH-RESOLUTION ROAD MAP -->
+        <div id="liveTacticalMapCard" class="lg:col-span-8 bg-slate-900 border border-slate-800 rounded-xl p-2 relative flex flex-col overflow-hidden shadow-xl h-[50vh] min-h-[260px] lg:h-full">
+          <div id="liveTacticalMapCanvasWrap" class="flex-1 relative bg-slate-950 rounded-lg border border-slate-800 overflow-hidden min-h-0 h-full">
+            <canvas id="fullFallbackCanvas" class="w-full h-full absolute inset-0 z-0 cursor-pointer"></canvas>
+            <div class="scanline-overlay absolute inset-0 pointer-events-none z-10"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT 4 COLS: INTEGRATED MAP DISPATCH HUD PANEL -->
+        <div id="mapDispatchHudCard" class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3 shadow-xl min-h-0 lg:h-full lg:overflow-hidden">
+          <div class="space-y-3 flex-1 min-h-0 flex flex-col">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2 shrink-0">
+              <span class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
+                <i class="fa-solid fa-radar"></i> Map Incident &amp; Dispatch HUD
+              </span>
+              <span id="hudOpenCountBadge" class="text-[10px] font-mono bg-slate-950 px-2 py-0.5 rounded border border-slate-800 text-slate-300">0 Open</span>
+            </div>
+
+            <div class="space-y-1 shrink-0">
+              <label for="mapPinDropdown" class="text-[10px] font-mono uppercase text-slate-400 block">Active Map Pin</label>
+              <select id="mapPinDropdown" onchange="selectMapPin(this.value)" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 min-h-[44px] text-xs font-mono text-cyan-300 focus:outline-none focus:border-cyan-500">
+                <option value="">-- No Active Pins --</option>
+              </select>
+            </div>
+
+            <div id="mapIncidentBriefing" class="bg-slate-950 border border-slate-800 rounded-lg p-3 space-y-1 text-xs shrink-0">
+              <div class="flex justify-between items-center text-slate-400 font-mono text-[10px]">
+                <span id="mapBriefingId">No Active Incident Pin</span>
+                <span id="mapBriefingSeverity" class="text-amber-400 font-bold">Priority: --</span>
+              </div>
+              <h4 id="mapBriefingType" class="text-sm font-bold text-slate-200">Awaiting Emergency Dispatch...</h4>
+              <p id="mapBriefingLocation" class="text-xs text-slate-400">Address: --</p>
+              <div class="flex justify-between items-center mt-1">
+                <span id="mapBriefingRequired" class="text-[11px] text-amber-300 font-mono">Required Units: --</span>
+                <span id="mapBriefingDeadline" class="text-[11px] text-rose-400 font-mono font-bold">--:--</span>
+              </div>
+            </div>
+
+            <div class="space-y-2 flex-1 min-h-0 flex flex-col">
+              <div class="flex justify-between items-center text-xs shrink-0">
+                <span class="font-bold text-slate-300">Fleet Distance &amp; Live ETA</span>
+                <span class="text-[10px] text-slate-500 font-mono">Check to send</span>
+              </div>
+              <div id="mapFleetSelectorList" class="space-y-1.5 flex-1 min-h-0 overflow-y-auto pr-1 text-xs"></div>
+            </div>
+          </div>
+
+          <button id="mapDispatchBtn" onclick="executeDispatchFromMap()" class="w-full shrink-0 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-2.5 px-4 min-h-[44px] rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-emerald-950 transition active:scale-95 flex items-center justify-center gap-2">
+            <i class="fa-solid fa-truck-fast"></i> Dispatch Selected From Map
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. TAB: VEHICLES FLEET MANAGEMENT -->
+    <div id="view-vehicles" class="tab-panel hidden flex-1 flex flex-col space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-800 pb-3 gap-2">
+        <div>
+          <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+            <i class="fa-solid fa-truck-monster text-cyan-400"></i> District Fleet Management
+          </h2>
+          <p class="text-xs text-slate-400">Real-time telemetry, resolution progress bars, and deployment status of fleet units.</p>
+        </div>
+        <span id="fleetCapacityTag" class="text-xs font-mono bg-slate-900 border border-slate-700 px-3 py-1 rounded-full text-slate-300">
+          Capacity: 4 / 4 Slots
+        </span>
+      </div>
+      <div id="fleetGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+    </div>
+
+    <!-- 4. TAB: STATION STATUS -->
+    <div id="view-building" class="tab-panel hidden flex-1 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+            <i class="fa-solid fa-building-shield text-emerald-400"></i> Dispatch HQ &amp; District Operations
+          </h2>
+          <p class="text-xs text-slate-400">Operational readiness, garage slot metrics, and current dispatch threat tier.</p>
+        </div>
+        <span id="stationThreatTierBadge" class="inline-flex items-center gap-1.5 text-xs font-mono font-bold px-3 py-1 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60 self-start sm:self-auto">
+          <i class="fa-solid fa-shield-halved"></i> Tier 1 • 1.0x Pricing • -30 PTS Penalty
+        </span>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+          <span class="text-[10px] font-mono uppercase text-slate-400">Station District &amp; Threat Tier</span>
+          <h3 id="stationLevelDisplay" class="text-xl font-black text-cyan-400">Metro Hub Central</h3>
+          <p id="stationThreatDesc" class="text-xs text-slate-400">Tier 1 (0–9 calls): Standard calls, 1.0x shop multiplier, -30 PTS penalty.</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+          <span class="text-[10px] font-mono uppercase text-slate-400">Garage Bays Occupancy</span>
+          <h3 id="garageSlotsDisplay" class="text-xl font-black text-emerald-400">4 / 4 Bays Used</h3>
+          <p class="text-xs text-slate-500">Purchase progressive garage extensions in the Shop tab (Sector 1 cap: 10 bays).</p>
+        </div>
+
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-1">
+          <span class="text-[10px] font-mono uppercase text-slate-400">Overall Dispatch Rating</span>
+          <h3 id="ratingDisplay" class="text-xl font-black text-amber-400">Grade A (100%)</h3>
+          <p class="text-xs text-slate-500">Based on response accuracy &amp; completed calls during active shifts.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- 5. TAB: SHOP & UPGRADES -->
+    <div id="view-shop" class="tab-panel hidden flex-1 space-y-4">
+      <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b border-slate-800 pb-3 gap-3">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+              <i class="fa-solid fa-store text-amber-400"></i> Fleet Procurement &amp; Upgrades
+            </h2>
+            <span id="shopThreatTierBadge" class="inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+              Tier 1 • 1.0x Prices
+            </span>
+          </div>
+          <p class="text-xs text-slate-400">Prices scale by Threat Tier and +25% per duplicate unit owned. Sector 1 cap: 10 bays.</p>
+        </div>
+        <div class="bg-amber-950/80 border border-amber-600/50 px-4 py-1.5 rounded-lg shrink-0">
+          <span class="text-[10px] font-mono text-amber-300 uppercase block">Available Points</span>
+          <span id="shopPointsText" class="text-base font-bold text-amber-400 font-mono">250 PTS</span>
+        </div>
+      </div>
+
+      <div id="shopItemsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </div>
+
+    <!-- 6. TAB: CALL LOG (ALSO SHOWS STATION HQ SUMMARY ON MOBILE <768px) -->
+    <div id="view-callLog" class="tab-panel hidden flex-1 space-y-4">
+      <!-- MOBILE-ONLY STATION HQ SUMMARY (More / Log view) -->
+      <div id="mobileStationHqSummary" class="md:hidden space-y-3 bg-slate-900/70 border border-slate-800 rounded-xl p-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
+          <h3 class="text-sm font-bold text-slate-100 flex items-center gap-2">
+            <i class="fa-solid fa-building-shield text-emerald-400"></i> Station HQ Summary
+          </h3>
+          <span id="mobileHqThreatTierBadge" class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-300 border border-emerald-700/60">
+            Tier 1 • 1.0x
+          </span>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+            <span class="text-[10px] font-mono uppercase text-slate-500 block">Garage Capacity</span>
+            <span id="mobileHqGarageDisplay" class="font-bold text-emerald-400 text-sm">4 / 4 Bays</span>
+          </div>
+          <div class="bg-slate-950 border border-slate-800 rounded-lg p-2.5">
+            <span class="text-[10px] font-mono uppercase text-slate-500 block">Dispatch Rating</span>
+            <span id="mobileHqRatingDisplay" class="font-bold text-amber-400 text-sm">Grade A (100%)</span>
+          </div>
+        </div>
+        <p id="mobileHqThreatDesc" class="text-[11px] text-slate-400 font-mono">Tier 1 (0–9 calls): 1.0x shop prices • -30 PTS missed penalty</p>
+      </div>
+
+      <div class="border-b border-slate-800 pb-3">
+        <h2 class="text-base font-bold text-slate-100 flex items-center gap-2">
+          <i class="fa-solid fa-clock-history text-cyan-400"></i> Dispatch Incident Call History
+        </h2>
+        <p class="text-xs text-slate-400">Completed incident records, unit accuracy, and score breakdown awarded.</p>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-950 text-slate-400 uppercase font-mono border-b border-slate-800">
+              <tr>
+                <th class="p-3">Call ID</th>
+                <th class="p-3">Caller Name</th>
+                <th class="p-3">Type</th>
+                <th class="p-3">Units Dispatched</th>
+                <th class="p-3">Outcome</th>
+                <th class="p-3 text-right">Points</th>
+              </tr>
+            </thead>
+            <tbody id="callLogTable" class="divide-y divide-slate-800 text-slate-300">
+              <tr>
+                <td colspan="6" class="p-4 text-center text-slate-500 italic">No calls logged in current shift. Start shift to answer calls.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <footer class="border-t border-slate-800/80 bg-slate-950/90 py-2 px-4 pb-24 md:pb-4 text-center text-[11px] text-slate-400 font-mono shrink-0">
+    911 Emergency Dispatch Simulator • Created &amp; Developed by Ron Mathew
+  </footer>
+
+  <!-- FIXED MOBILE BOTTOM THUMB NAVIGATION BAR (< 768px) -->
+  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800">
+    <div class="grid grid-cols-5">
+      <button onclick="switchTab('activeCall')" id="mobile-tab-activeCall" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-cyan-400 bg-cyan-950/40 border-t-2 border-cyan-400 relative transition">
+        <i class="fa-solid fa-headset text-sm"></i>
+        <span>Active Call</span>
+        <span id="mobileCallBadge" class="hidden absolute top-1 right-2 bg-rose-600 text-white text-[9px] px-1 rounded-full font-bold">1</span>
+      </button>
+      <button onclick="switchTab('liveMap')" id="mobile-tab-liveMap" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 relative transition">
+        <i class="fa-solid fa-map-location-dot text-sm"></i>
+        <span>Map</span>
+        <span id="mobileMapPinBadge" class="hidden absolute top-1 right-3 bg-rose-600 text-white text-[9px] px-1 rounded-full font-bold">0</span>
+      </button>
+      <button onclick="switchTab('vehicles')" id="mobile-tab-vehicles" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 relative transition">
+        <i class="fa-solid fa-truck-medical text-sm"></i>
+        <span>Fleet</span>
+        <span id="mobileFleetCountBadge" class="bg-slate-800 text-slate-300 text-[9px] px-1 rounded-full font-mono absolute top-1 right-2">4</span>
+      </button>
+      <button onclick="switchTab('shop')" id="mobile-tab-shop" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 transition">
+        <i class="fa-solid fa-cart-shopping text-sm"></i>
+        <span>Shop</span>
+      </button>
+      <button onclick="switchTab('callLog')" id="mobile-tab-callLog" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 transition">
+        <i class="fa-solid fa-clipboard-list text-sm"></i>
+        <span>More / Log</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- SUPABASE AUTHENTICATION MODAL (NON-BLOCKING OPTIONAL CLOUD SAVE) -->
+  <div id="authModalOverlay" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-3">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-[94vw] max-w-md mx-auto p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div class="flex items-center gap-2">
+          <i class="fa-solid fa-cloud-arrow-up text-cyan-400"></i>
+          <h3 class="text-sm font-black uppercase tracking-wider text-slate-100">Dispatcher Cloud Sync</h3>
+        </div>
+        <button onclick="closeAuthModal()" class="text-slate-400 hover:text-white text-sm px-2.5 py-2 rounded">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs font-bold">
+        <button id="authTabSignIn" onclick="switchAuthTab('signin')" class="py-2 min-h-[44px] rounded bg-cyan-600 text-white transition">Sign In</button>
+        <button id="authTabSignUp" onclick="switchAuthTab('signup')" class="py-2 min-h-[44px] rounded text-slate-400 hover:text-white transition">Create Account</button>
+      </div>
+
+      <form id="authForm" onsubmit="event.preventDefault(); handleAuthSubmit();" class="space-y-3 text-xs" autocomplete="on">
+        <div id="authUsernameGroup" class="hidden">
+          <label for="authUsernameInput" class="text-[10px] font-mono uppercase text-slate-400 block mb-1">Dispatcher Username / Callsign</label>
+          <input type="text" id="authUsernameInput" name="username" autocomplete="username" placeholder="e.g. Unit-42 or Alex" class="w-full min-h-[44px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <div>
+          <label for="authEmailInput" class="text-[10px] font-mono uppercase text-slate-400 block mb-1">Email Address</label>
+          <input type="email" id="authEmailInput" name="email" autocomplete="email" required placeholder="dispatcher@metro911.org" class="w-full min-h-[44px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <div>
+          <label for="authPasswordInput" class="text-[10px] font-mono uppercase text-slate-400 block mb-1">Password (Min 6 chars)</label>
+          <input type="password" id="authPasswordInput" name="password" autocomplete="current-password" required minlength="6" placeholder="••••••••" class="w-full min-h-[44px] bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-slate-100 focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <p id="authErrorMsg" class="hidden text-rose-400 bg-rose-950/60 border border-rose-800/70 rounded px-2.5 py-1.5 text-[11px]"></p>
+
+        <button type="submit" id="authSubmitBtn" class="w-full min-h-[44px] bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold py-2.5 rounded-lg uppercase tracking-wider transition">
+          Sign In &amp; Sync
+        </button>
+      </form>
+
+      <div class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2 text-[11px] text-slate-400">
+        <span>Playing locally? Progress stays saved in browser.</span>
+        <div class="flex items-center gap-3 shrink-0">
+          <button type="button" onclick="handleResetSave()" class="text-rose-400 hover:text-rose-300 hover:underline font-semibold">Reset Save</button>
+          <button type="button" onclick="closeAuthModal()" class="text-cyan-400 hover:underline font-semibold">Continue as Guest</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. SUPABASE CONFIG & CORE DISPATCH STATE
+    // ==========================================
+    const SUPABASE_URL = 'https://tkiqyxwexrlynwbpmabw.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_qKEoNYqnBAHzmCGiMzDNVQ_nHLch79Q';
+    let supabaseClient = null;
+    let currentUser = null;
+    let authMode = 'signin';
+
+    if (
+      typeof window.supabase !== 'undefined' &&
+      SUPABASE_URL !== '' &&
+      SUPABASE_ANON_KEY !== ''
+    ) {
+      try {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      } catch (e) {
+        console.warn('Supabase initialization skipped (Guest Mode active):', e);
+      }
+    }
+
+    const GUEST_STORAGE_KEY = 'cad_guest_save_v1';
+    const TUTORIAL_STORAGE_KEY = 'cad_tutorial_seen_v1';
+
+    let isShiftActive = false;
+    let score = 250;
+    let resolvedCount = 0;
+    let maxGarageSlots = 4;
+    let shiftTimeMinutes = 8 * 60;
+
+    let ringingCall = null;
+    let incomingCallQueue = [];
+    let openIncidents = [];
+    let selectedIncidentId = null;
+    let selectedMapUnitIds = new Set();
+    let callLogs = [];
+
+    let shiftClockInterval = null;
+    let masterDeadlineInterval = null;
+    let secondsUntilNextCall = 4;
+    let isTutorialMode = false;
+    let isTutorialMinimized = false;
+    let currentTutorialStep = 0;
+    let tutorialQuestionsAsked = 0;
+
+    const STATION_HQ_CANVAS = { x: 795, y: 455 };
+
+    const PRIORITY_WINDOWS = {
+      'Critical': 30,
+      'High': 30,
+      'URGENT BACKUP': 30,
+      'Medium': 75,
+      'Low': 150
+    };
+
+    const PRIORITY_BASE_PAYOUTS = {
+      'Low': 60,
+      'Medium': 100,
+      'High': 150,
+      'Critical': 150
+    };
+
+    const SECTOR_1_MAX_BAYS = 10;
+    const GARAGE_EXPANSION_COSTS = {
+      4: 200,
+      5: 350,
+      6: 550,
+      7: 800,
+      8: 1150,
+      9: 1600
+    };
+
+    const SHOP_VEHICLE_CATALOG = [
+      {
+        key: 'patrol_cruiser',
+        name: 'Patrol Cruiser',
+        category: 'Police',
+        baseCost: 150,
+        speed: 75,
+        perkLabel: 'Standard Unit',
+        perkBadgeClass: 'bg-blue-950 text-blue-300 border-blue-800',
+        desc: 'Standard crime, traffic & backup.',
+        matchNames: ['Patrol Cruiser', 'Patrol Car 101', 'Patrol Car 102']
+      },
+      {
+        key: 'bls_ambulance',
+        name: 'BLS Ambulance',
+        category: 'EMS',
+        baseCost: 200,
+        speed: 70,
+        perkLabel: 'Standard Medical',
+        perkBadgeClass: 'bg-emerald-950 text-emerald-300 border-emerald-800',
+        desc: 'Standard medical & injury triage.',
+        matchNames: ['BLS Ambulance', 'Medic 12 Ambulance', 'ALS Ambulance']
+      },
+      {
+        key: 'fire_engine',
+        name: 'Fire Engine',
+        category: 'Fire',
+        baseCost: 250,
+        speed: 60,
+        perkLabel: 'Standard Fire',
+        perkBadgeClass: 'bg-red-950 text-red-300 border-red-800',
+        desc: 'Standard fires & vehicle crashes.',
+        matchNames: ['Fire Engine', 'Engine Co. 4']
+      },
+      {
+        key: 'police_interceptor',
+        name: 'Police Interceptor',
+        category: 'Police',
+        baseCost: 350,
+        speed: 95,
+        perkLabel: 'Fast Transit',
+        perkBadgeClass: 'bg-cyan-950 text-cyan-300 border-cyan-700',
+        desc: 'Cuts 30s Critical/Backup travel times nearly in half.',
+        matchNames: ['Police Interceptor']
+      },
+      {
+        key: 'heavy_ladder_truck',
+        name: 'Heavy Ladder Truck',
+        category: 'Fire',
+        baseCost: 450,
+        speed: 55,
+        perkLabel: '2x Scene Clearance',
+        perkBadgeClass: 'bg-amber-950 text-amber-300 border-amber-700',
+        desc: 'Advances ON_SCENE resolution progress at 2x speed on fire/hazard incidents.',
+        matchNames: ['Heavy Ladder Truck', 'Ladder Truck 1']
+      },
+      {
+        key: 'swat_tactical_truck',
+        name: 'SWAT / Tactical Truck',
+        category: 'Police',
+        baseCost: 550,
+        speed: 65,
+        perkLabel: 'High-Risk Specialist',
+        perkBadgeClass: 'bg-purple-950 text-purple-300 border-purple-700',
+        desc: 'Grants +50 PTS tactical bonus on Armed Robbery / Barricade / High-Severity Police calls.',
+        matchNames: ['SWAT / Tactical Truck', 'SWAT Tactical']
+      }
+    ];
+
+    function getThreatTierInfo() {
+      const count = Number(resolvedCount) || 0;
+      if (count >= 25) {
+        return {
+          tier: 3,
+          label: 'Tier 3',
+          priceMultiplier: 1.5,
+          missedPenalty: 80,
+          summary: 'Tier 3 (25+ calls): Frequent Critical & specialist calls, 1.5x prices, -80 PTS penalty.',
+          badgeClasses: 'bg-rose-950/90 text-rose-300 border-rose-700/70'
+        };
+      }
+      if (count >= 10) {
+        return {
+          tier: 2,
+          label: 'Tier 2',
+          priceMultiplier: 1.25,
+          missedPenalty: 50,
+          summary: 'Tier 2 (10–24 calls): Elevated Critical/High call frequency, 1.25x prices, -50 PTS penalty.',
+          badgeClasses: 'bg-amber-950/90 text-amber-300 border-amber-700/70'
+        };
+      }
+      return {
+        tier: 1,
+        label: 'Tier 1',
+        priceMultiplier: 1.0,
+        missedPenalty: 30,
+        summary: 'Tier 1 (0–9 calls): Standard call mix, 1.0x prices, -30 PTS penalty.',
+        badgeClasses: 'bg-emerald-950/80 text-emerald-300 border-emerald-700/60'
+      };
+    }
+
+    function getVehicleModelKey(unit) {
+      if (!unit) return 'patrol_cruiser';
+      const nameLower = (unit.name || '').toLowerCase();
+      for (const item of SHOP_VEHICLE_CATALOG) {
+        if (item.matchNames.some(m => m.toLowerCase() === nameLower)) {
+          return item.key;
+        }
+      }
+      if (unit.category === 'Fire') return 'fire_engine';
+      if (unit.category === 'EMS') return 'bls_ambulance';
+      return 'patrol_cruiser';
+    }
+
+    function getOwnedCountOfModel(modelKey) {
+      return fleet.filter(u => getVehicleModelKey(u) === modelKey).length;
+    }
+
+    function getVehicleShopPrice(catalogItem) {
+      const tierInfo = getThreatTierInfo();
+      const ownedCount = getOwnedCountOfModel(catalogItem.key);
+      return Math.round(catalogItem.baseCost * tierInfo.priceMultiplier * (1 + 0.25 * ownedCount));
+    }
+
+    function getNextGarageSlotCost(currentSlots = maxGarageSlots) {
+      const slots = Number(currentSlots) || 4;
+      if (slots >= SECTOR_1_MAX_BAYS) return null;
+      return GARAGE_EXPANSION_COSTS[slots] || 1600;
+    }
+
+    function getUnitTransitSeconds(unit, incident = null) {
+      const baseTransit = Math.max(5, Math.round(700 / (unit.speed || 70)));
+      const modelKey = getVehicleModelKey(unit);
+      if (modelKey === 'police_interceptor') {
+        const isUrgent = !incident || incident.severity === 'Critical' || incident.severity === 'High' || incident.isBackup || incident.severity === 'URGENT BACKUP';
+        if (isUrgent) {
+          return Math.max(4, Math.round(baseTransit * 0.52));
+        }
+      }
+      return baseTransit;
+    }
+
+    const STREET_PATHS_CANVAS = {
+      NORTH_SUBURBS: [
+        { x: 795, y: 455 }, { x: 760, y: 405 }, { x: 695, y: 405 },
+        { x: 585, y: 420 }, { x: 520, y: 310 }, { x: 355, y: 235 }, { x: 355, y: 185 }
+      ],
+      DOWNTOWN_CENTRAL: [
+        { x: 795, y: 455 }, { x: 840, y: 360 }, { x: 910, y: 310 },
+        { x: 995, y: 310 }, { x: 1085, y: 310 }
+      ],
+      WEST_CORRIDOR: [
+        { x: 795, y: 455 }, { x: 695, y: 405 }, { x: 555, y: 560 },
+        { x: 475, y: 585 }, { x: 365, y: 585 }, { x: 365, y: 685 }
+      ],
+      INDUSTRIAL_DOCKS: [
+        { x: 795, y: 455 }, { x: 840, y: 360 }, { x: 965, y: 385 },
+        { x: 1025, y: 495 }, { x: 1110, y: 650 }, { x: 1210, y: 715 }, { x: 1320, y: 685 }
+      ],
+      NORTH_BANK_PLAZA: [
+        { x: 795, y: 455 }, { x: 840, y: 360 }, { x: 990, y: 445 },
+        { x: 1275, y: 465 }, { x: 1335, y: 340 }, { x: 1390, y: 115 }, { x: 1250, y: 115 }
+      ]
+    };
+
+    function createStarterFleet() {
+      return [
+        { id: 'POL-101', name: 'Patrol Car 101', category: 'Police', status: 'AVAILABLE', speed: 75, currentCanvas: { ...STATION_HQ_CANVAS }, routeCanvas: [], timeRemaining: 0, resolveProgress: 0 },
+        { id: 'POL-102', name: 'Patrol Car 102', category: 'Police', status: 'AVAILABLE', speed: 75, currentCanvas: { ...STATION_HQ_CANVAS }, routeCanvas: [], timeRemaining: 0, resolveProgress: 0 },
+        { id: 'FIRE-401', name: 'Engine Co. 4', category: 'Fire', status: 'AVAILABLE', speed: 60, currentCanvas: { ...STATION_HQ_CANVAS }, routeCanvas: [], timeRemaining: 0, resolveProgress: 0 },
+        { id: 'EMS-102', name: 'Medic 12 Ambulance', category: 'EMS', status: 'AVAILABLE', speed: 70, currentCanvas: { ...STATION_HQ_CANVAS }, routeCanvas: [], timeRemaining: 0, resolveProgress: 0 }
+      ];
+    }
+
+    let fleet = createStarterFleet();
+
+    const callScenarios = [
+      {
+        callerName: 'Sarah Jenkins',
+        location: '742 Evergreen Terrace (North Suburbs)',
+        type: 'Structure Fire',
+        severity: 'Critical',
+        recommended: 'Fire Engine, EMS',
+        requiredCategories: ['Fire', 'EMS'],
+        canvasCoords: { x: 355, y: 185 },
+        routeKey: 'NORTH_SUBURBS',
+        dialogues: [
+          { q: '911, what is your emergency?', a: 'Help! Heavy smoke and flames pouring from my neighbor roof!', fill: 'type' },
+          { q: 'Can you state your exact address?', a: 'I am at 742 Evergreen Terrace in North Suburbs!', fill: 'location' },
+          { q: 'What is your full name?', a: 'My name is Sarah Jenkins.', fill: 'caller' }
+        ],
+        escalation: {
+          callerUnit: 'Engine Co. 4 (On Scene)',
+          message: 'Flames spreading to adjacent garage and neighbors crowding the street! Send a Police unit for crowd control immediately!',
+          recommendedBackup: 'Police Interceptor / Patrol',
+          requiredBackupCategory: 'Police',
+          dialogues: [
+            { q: 'Dispatch to Engine 4, confirm backup needed?', a: 'Confirmed! Crowd is blocking hydrant access. Need Police on scene ASAP!' }
+          ]
+        }
+      },
+      {
+        callerName: 'Marcus Vance',
+        location: '405 Grand Ave (Downtown Central)',
+        type: 'Armed Robbery',
+        severity: 'High',
+        recommended: 'Police Interceptor',
+        requiredCategories: ['Police'],
+        canvasCoords: { x: 1085, y: 310 },
+        routeKey: 'DOWNTOWN_CENTRAL',
+        dialogues: [
+          { q: '911, state the nature of emergency.', a: 'Someone just robbed the convenience store at gunpoint!', fill: 'type' },
+          { q: 'Where are you right now?', a: '405 Grand Ave in Downtown Central!', fill: 'location' },
+          { q: 'Who am I speaking with?', a: 'I am Marcus Vance, store manager.', fill: 'caller' }
+        ],
+        escalation: {
+          callerUnit: 'Patrol Car 101 (On Scene)',
+          message: 'Suspect fled on foot. Store clerk sustained a gunshot wound! Dispatch EMS Ambulance immediately!',
+          recommendedBackup: 'EMS Ambulance',
+          requiredBackupCategory: 'EMS',
+          dialogues: [
+            { q: 'Dispatch to Patrol 101, what is patient status?', a: 'Conscious but bleeding heavily. Need paramedics right now!' }
+          ]
+        }
+      },
+      {
+        callerName: 'David Miller',
+        location: '88 Oakridge Hwy (West Corridor)',
+        type: 'Vehicle Collision',
+        severity: 'Medium',
+        recommended: 'Police Patrol, EMS',
+        requiredCategories: ['Police', 'EMS'],
+        canvasCoords: { x: 365, y: 685 },
+        routeKey: 'WEST_CORRIDOR',
+        dialogues: [
+          { q: '911 emergency, what happened?', a: 'Two cars collided on Oakridge Highway! One driver trapped.', fill: 'type' },
+          { q: 'What is the location of collision?', a: 'Mile marker 14 on 88 Oakridge Highway.', fill: 'location' },
+          { q: 'May I have your name?', a: 'David Miller, I pulled over to help.', fill: 'caller' }
+        ],
+        escalation: null
+      },
+      {
+        callerName: 'Elena Rostova',
+        location: '129 Industrial Way (Docks)',
+        type: 'Cardiac Emergency',
+        severity: 'Critical',
+        recommended: 'ALS Paramedic Ambulance',
+        requiredCategories: ['EMS'],
+        canvasCoords: { x: 1320, y: 685 },
+        routeKey: 'INDUSTRIAL_DOCKS',
+        dialogues: [
+          { q: '911 Medical, state the issue.', a: 'My coworker collapsed on the warehouse floor! Unresponsive!', fill: 'type' },
+          { q: 'What is your address?', a: '129 Industrial Way, Pier 4 warehouse.', fill: 'location' },
+          { q: 'Can you state your name?', a: 'I am Elena Rostova, shift supervisor.', fill: 'caller' }
+        ],
+        escalation: {
+          callerUnit: 'Medic 12 (On Scene)',
+          message: 'Chemical drum ruptured near patient! Need Fire Engine for HAZMAT ventilation immediately!',
+          recommendedBackup: 'Fire Engine / Ladder',
+          requiredBackupCategory: 'Fire',
+          dialogues: [
+            { q: 'Dispatch to Medic 12, confirm chemical hazard?', a: 'Affirmative, toxic fumes spreading. Send Fire Engine now!' }
+          ]
+        }
+      },
+      {
+        callerName: 'Arthur Pendelton',
+        location: '1250 Oakridge Hwy (North Bank)',
+        type: 'Suspicious Trespasser',
+        severity: 'Low',
+        recommended: 'Police Patrol',
+        requiredCategories: ['Police'],
+        canvasCoords: { x: 1250, y: 115 },
+        routeKey: 'NORTH_BANK_PLAZA',
+        dialogues: [
+          { q: '911 non-emergency priority, what is going on?', a: 'Someone hopped the fence behind the North Bank depot and is rummaging around.', fill: 'type' },
+          { q: 'What is the address there?', a: '1250 Oakridge Highway on the North Bank.', fill: 'location' },
+          { q: 'May I have your name?', a: 'Arthur Pendelton, night watchman.', fill: 'caller' }
+        ],
+        escalation: null
+      },
+      {
+        callerName: 'Lt. Aaron Brooks',
+        location: '1080 Market St (Downtown Central)',
+        type: 'Armed Barricade Suspect',
+        severity: 'Critical',
+        specialistTier: 3,
+        recommended: 'Police / SWAT Tactical Truck',
+        requiredCategories: ['Police'],
+        canvasCoords: { x: 1085, y: 310 },
+        routeKey: 'DOWNTOWN_CENTRAL',
+        dialogues: [
+          { q: '911, what is the barricade situation?', a: 'An armed suspect has barricaded inside the bank lobby with hostages!', fill: 'type' },
+          { q: 'Confirm exact street location.', a: '1080 Market St in Downtown Central!', fill: 'location' },
+          { q: 'Who is calling in the report?', a: 'Lt. Aaron Brooks, perimeter security.', fill: 'caller' }
+        ],
+        escalation: {
+          callerUnit: 'Tactical Perimeter (On Scene)',
+          message: 'Hostage sustained lacerations during breach! Send EMS Ambulance immediately!',
+          recommendedBackup: 'BLS Ambulance',
+          requiredBackupCategory: 'EMS',
+          dialogues: [
+            { q: 'Dispatch to Perimeter, confirm medical status?', a: 'Confirmed! Suspect subdued, one hostage needs urgent EMS!' }
+          ]
+        }
+      },
+      {
+        callerName: 'Viktor Novak',
+        location: '1420 Pier Blvd (Industrial Docks)',
+        type: 'Hazmat Tanker Fire',
+        severity: 'Critical',
+        specialistTier: 3,
+        recommended: 'Fire Engine / Heavy Ladder, EMS',
+        requiredCategories: ['Fire', 'EMS'],
+        canvasCoords: { x: 1320, y: 685 },
+        routeKey: 'INDUSTRIAL_DOCKS',
+        dialogues: [
+          { q: '911 Emergency, what is burning?', a: 'A chemical tanker ignited at Pier 7! Toxic smoke everywhere!', fill: 'type' },
+          { q: 'State the exact dock location.', a: '1420 Pier Blvd at the Industrial Docks!', fill: 'location' },
+          { q: 'What is your name?', a: 'Viktor Novak, dock foreman.', fill: 'caller' }
+        ],
+        escalation: null
+      }
+    ];
+
+    // ==========================================
+    // 2. WEB AUDIO SYNTHESIZER
+    // ==========================================
+    class SoundEngine {
+      constructor() { this.ctx = null; this.muted = false; }
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+      }
+      playRing() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const osc1 = this.ctx.createOscillator(), osc2 = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc1.frequency.value = 440; osc2.frequency.value = 480;
+          gain.gain.setValueAtTime(0.1, this.ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 1.2);
+          osc1.connect(gain); osc2.connect(gain); gain.connect(this.ctx.destination);
+          osc1.start(); osc2.start();
+          osc1.stop(this.ctx.currentTime + 1.2); osc2.stop(this.ctx.currentTime + 1.2);
+        } catch (e) {}
+      }
+      playSquelch() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(800, this.ctx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(300, this.ctx.currentTime + 0.15);
+          gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.001, this.ctx.currentTime + 0.15);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.15);
+        } catch (e) {}
+      }
+      playAlert() {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+        try {
+          const osc = this.ctx.createOscillator(), gain = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+          osc.frequency.setValueAtTime(900, this.ctx.currentTime + 0.1);
+          gain.gain.setValueAtTime(0.12, this.ctx.currentTime);
+          gain.gain.linearRampToValueAtTime(0.001, this.ctx.currentTime + 0.3);
+          osc.connect(gain); gain.connect(this.ctx.destination);
+          osc.start(); osc.stop(this.ctx.currentTime + 0.3);
+        } catch (e) {}
+      }
+    }
+    const sounds = new SoundEngine();
+
+    function toggleAudio() {
+      sounds.muted = !sounds.muted;
+      const icon = document.getElementById('audioIcon');
+      if (icon) icon.className = sounds.muted ? "fa-solid fa-volume-xmark text-rose-400" : "fa-solid fa-volume-high text-emerald-400";
+    }
+
+    // ==========================================
+    // 3. GUEST MODE LOCAL STORAGE & SUPABASE SYNC
+    // ==========================================
+    function loadGuestProgressFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(GUEST_STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (typeof saved.score === 'number') score = saved.score;
+        if (typeof saved.resolvedCount === 'number') resolvedCount = saved.resolvedCount;
+        if (typeof saved.maxGarageSlots === 'number') maxGarageSlots = saved.maxGarageSlots;
+        if (Array.isArray(saved.fleet) && saved.fleet.length > 0) {
+          fleet = saved.fleet.map(u => ({
+            id: u.id,
+            name: u.name,
+            category: u.category,
+            status: 'AVAILABLE',
+            speed: u.speed,
+            currentCanvas: { ...STATION_HQ_CANVAS },
+            routeCanvas: [],
+            timeRemaining: 0,
+            resolveProgress: 0
+          }));
+        }
+      } catch (e) {
+        console.warn('Guest progress load skipped:', e);
+      }
+    }
+
+    async function persistProgress() {
+      try {
+        localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify({
+          score,
+          resolvedCount,
+          maxGarageSlots,
+          fleet: fleet.map(u => ({ id: u.id, name: u.name, category: u.category, speed: u.speed }))
+        }));
+      } catch (e) {}
+
+      if (supabaseClient && currentUser) {
+        try {
+          await supabaseClient.from('profiles').update({
+            score_points: score,
+            resolved_calls: resolvedCount,
+            garage_slots: maxGarageSlots,
+            updated_at: new Date().toISOString()
+          }).eq('id', currentUser.id);
+        } catch (e) {
+          console.warn('Cloud profile sync skipped:', e);
+        }
+      }
+    }
+
+    function updateAuthUI(username = null) {
+      const badge = document.getElementById('authStatusBadge');
+      const btn = document.getElementById('authActionBtn');
+      if (!badge || !btn) return;
+
+      if (username) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span> <span class="truncate max-w-[90px] sm:max-w-none">Disp. ${username}</span>`;
+        btn.innerHTML = 'Sign Out';
+        btn.onclick = handleSignOut;
+      } else {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span><span class="hidden sm:inline">Guest Mode (Local Save)</span><span class="sm:hidden">Guest</span>`;
+        btn.innerHTML = `<span class="hidden sm:inline">Sign In / Save</span><span class="sm:hidden">Sign In</span>`;
+        btn.onclick = openAuthModal;
+      }
+    }
+
+    function openAuthModal() {
+      document.getElementById('authErrorMsg')?.classList.add('hidden');
+      document.getElementById('authModalOverlay')?.classList.remove('hidden');
+    }
+
+    function closeAuthModal() {
+      document.getElementById('authModalOverlay')?.classList.add('hidden');
+    }
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      const signInTab = document.getElementById('authTabSignIn');
+      const signUpTab = document.getElementById('authTabSignUp');
+      const userGroup = document.getElementById('authUsernameGroup');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const passwordInput = document.getElementById('authPasswordInput');
+      document.getElementById('authErrorMsg')?.classList.add('hidden');
+
+      if (mode === 'signup') {
+        signUpTab.className = 'py-2 min-h-[44px] rounded bg-cyan-600 text-white transition';
+        signInTab.className = 'py-2 min-h-[44px] rounded text-slate-400 hover:text-white transition';
+        userGroup.classList.remove('hidden');
+        submitBtn.textContent = 'Register & Sync Progress';
+        if (passwordInput) passwordInput.setAttribute('autocomplete', 'new-password');
+      } else {
+        signInTab.className = 'py-2 min-h-[44px] rounded bg-cyan-600 text-white transition';
+        signUpTab.className = 'py-2 min-h-[44px] rounded text-slate-400 hover:text-white transition';
+        userGroup.classList.add('hidden');
+        submitBtn.textContent = 'Sign In & Sync';
+        if (passwordInput) passwordInput.setAttribute('autocomplete', 'current-password');
+      }
+    }
+
+    async function loadCloudSave(user) {
+      if (!supabaseClient || !user) return;
+      const { data: profile } = await supabaseClient.from('profiles').select('*').eq('id', user.id).single();
+      if (profile) {
+        score = profile.score_points;
+        resolvedCount = profile.resolved_calls;
+        maxGarageSlots = profile.garage_slots;
+        updateAuthUI(profile.username);
+      }
+      const { data: savedFleet } = await supabaseClient.from('player_fleet').select('*').eq('user_id', user.id);
+      if (savedFleet && savedFleet.length > 0) {
+        fleet = savedFleet.map(u => ({
+          id: u.unit_code,
+          name: u.name,
+          category: u.category,
+          status: 'AVAILABLE',
+          speed: u.speed,
+          currentCanvas: { ...STATION_HQ_CANVAS },
+          routeCanvas: [],
+          timeRemaining: 0,
+          resolveProgress: 0
+        }));
+      }
+      renderFleetGrid();
+      renderShopUI();
+      updateScoreUI();
+      updateMapHUD(true);
+    }
+
+    async function handleAuthSubmit(e) {
+      if (e && typeof e.preventDefault === 'function') e.preventDefault();
+      const errEl = document.getElementById('authErrorMsg');
+      if (!supabaseClient) {
+        errEl.textContent = 'Supabase keys are not configured yet — continuing in Guest Mode (Local Save).';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const email = document.getElementById('authEmailInput').value.trim();
+      const password = document.getElementById('authPasswordInput').value;
+      const username = document.getElementById('authUsernameInput').value.trim() || email.split('@')[0];
+
+      errEl.classList.add('hidden');
+      try {
+        if (authMode === 'signup') {
+          const { data, error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data.user) {
+            currentUser = data.user;
+            await supabaseClient.from('profiles').upsert({
+              id: data.user.id,
+              username,
+              score_points: score,
+              resolved_calls: resolvedCount,
+              garage_slots: maxGarageSlots
+            });
+            await supabaseClient.from('player_fleet').insert(
+              fleet.map(u => ({ user_id: data.user.id, unit_code: u.id, name: u.name, category: u.category, speed: u.speed }))
+            );
+            updateAuthUI(username);
+            closeAuthModal();
+            showToast(`Account created & synced as Disp. ${username}!`, 'info');
+          }
+        } else {
+          const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          if (data.user) {
+            currentUser = data.user;
+            await loadCloudSave(data.user);
+            closeAuthModal();
+            showToast('Cloud profile loaded!', 'info');
+          }
+        }
+      } catch (err) {
+        errEl.textContent = err.message || 'Authentication failed.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    /**
+     * Wipe local save/tutorial flags and restore starter defaults so previous
+     * session or account data cannot leak into Guest Mode or another account.
+     */
+    function resetStateToStarterDefaults() {
+      try {
+        localStorage.removeItem(GUEST_STORAGE_KEY);
+        localStorage.removeItem(TUTORIAL_STORAGE_KEY);
+      } catch (e) {}
+
+      if (isShiftActive) {
+        isShiftActive = false;
+        clearInterval(shiftClockInterval);
+        const btn = document.getElementById('shiftToggleBtn');
+        const text = document.getElementById('shiftBtnText');
+        if (text) text.textContent = 'Start Shift';
+        if (btn) {
+          btn.classList.replace('bg-rose-600', 'bg-emerald-600');
+          btn.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+        }
+      }
+
+      shiftTimeMinutes = 8 * 60;
+      const clockEl = document.getElementById('shiftClock');
+      if (clockEl) clockEl.textContent = '08:00 AM';
+
+      ringingCall = null;
+      incomingCallQueue = [];
+      selectedIncidentId = null;
+      selectedMapUnitIds.clear();
+      tutorialQuestionsAsked = 0;
+      closeTopCallBar();
+
+      score = 250;
+      resolvedCount = 0;
+      maxGarageSlots = 4;
+      fleet = createStarterFleet();
+      openIncidents = [];
+      callLogs = [];
+
+      renderFleetGrid();
+      renderShopUI();
+      updateScoreUI();
+      updateMapHUD(true);
+      renderCallLogs();
+      enterTutorialMode(0);
+    }
+
+    async function handleSignOut() {
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      currentUser = null;
+      updateAuthUI(null);
+      resetStateToStarterDefaults();
+      showToast('Signed out — local save cleared & Training Mode restarted.', 'info');
+    }
+
+    function handleResetSave() {
+      if (!confirm('Reset all local progress, fleet, and restart Training Mode?')) return;
+      resetStateToStarterDefaults();
+      closeAuthModal();
+      showToast('Local progress reset — Training Mode restarted.', 'info');
+    }
+
+    async function initSupabaseAuth() {
+      if (!supabaseClient) return;
+      try {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session && session.user) {
+          currentUser = session.user;
+          await loadCloudSave(session.user);
+        }
+      } catch (e) {
+        console.warn('Supabase session check skipped:', e);
+      }
+    }
+
+    // ==========================================
+    // 4. HIGH-DETAIL PROCEDURAL VECTOR CITY MAP
+    // ==========================================
+    let seed = 42;
+    function seededRandom() {
+      seed = (seed * 16807) % 2147483647;
+      return (seed - 1) / 2147483646;
+    }
+
+    const VIRTUAL_W = 1600;
+    const VIRTUAL_H = 900;
+
+    function renderHighDetailCanvasMap(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || canvas.classList.contains('hidden') || !canvas.parentElement) return;
+      const ctx = canvas.getContext('2d');
+      const dpr = window.devicePixelRatio || 1;
+      const w = canvas.parentElement.clientWidth;
+      const h = canvas.parentElement.clientHeight;
+      if (w === 0 || h === 0) return;
+
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      seed = 42;
+      const scale = Math.max(w / VIRTUAL_W, h / VIRTUAL_H);
+      const offsetX = (w - VIRTUAL_W * scale) / 2;
+      const offsetY = (h - VIRTUAL_H * scale) / 2;
+
+      ctx.save();
+      ctx.fillStyle = '#050b14';
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.translate(offsetX, offsetY);
+      ctx.scale(scale, scale);
+
+      const bgGrad = ctx.createRadialGradient(800, 450, 100, 800, 450, 950);
+      bgGrad.addColorStop(0, '#0a1626');
+      bgGrad.addColorStop(1, '#040810');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, VIRTUAL_W, VIRTUAL_H);
+
+      drawWaterways(ctx);
+      drawCityBlocksAndBuildings(ctx);
+      drawSecondaryStreets(ctx);
+      drawHighwaysAndBridges(ctx);
+      drawLabels(ctx);
+      drawStationHQ(ctx, STATION_HQ_CANVAS.x, STATION_HQ_CANVAS.y);
+      drawCanvasDynamicEntities(ctx);
+
+      ctx.restore();
+    }
+
+    function drawWaterways(ctx) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(710, -20);
+      ctx.bezierCurveTo(730, 140, 860, 220, 1040, 180);
+      ctx.bezierCurveTo(1250, 135, 1380, 260, 1360, 410);
+      ctx.bezierCurveTo(1340, 530, 1140, 520, 1020, 650);
+      ctx.bezierCurveTo(920, 760, 910, 840, 900, 930);
+      ctx.strokeStyle = '#112a42'; ctx.lineWidth = 74; ctx.stroke();
+      ctx.strokeStyle = '#091b2e'; ctx.lineWidth = 64; ctx.stroke();
+      ctx.strokeStyle = 'rgba(28, 78, 118, 0.25)'; ctx.lineWidth = 24; ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(1340, 920); ctx.lineTo(1340, 810); ctx.lineTo(1440, 810);
+      ctx.lineTo(1440, 750); ctx.lineTo(1620, 750); ctx.lineTo(1620, 920);
+      ctx.closePath();
+      ctx.fillStyle = '#091b2e'; ctx.fill();
+      ctx.strokeStyle = '#163552'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBuilding(ctx, x, y, bw, bh, angle = 0, type = 'house') {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      if (type === 'house') {
+        ctx.fillStyle = '#0b1726'; ctx.strokeStyle = '#1d3550'; ctx.lineWidth = 1.1;
+        ctx.fillRect(-bw / 2, -bh / 2, bw, bh); ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.beginPath(); ctx.moveTo(-bw * 0.35, 0); ctx.lineTo(bw * 0.35, 0);
+        ctx.strokeStyle = 'rgba(56, 112, 168, 0.35)'; ctx.lineWidth = 0.8; ctx.stroke();
+      } else if (type === 'downtown') {
+        ctx.fillStyle = '#0c1a2b'; ctx.strokeStyle = '#234263'; ctx.lineWidth = 1.4;
+        ctx.fillRect(-bw / 2, -bh / 2, bw, bh); ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.fillStyle = '#091320'; ctx.strokeStyle = 'rgba(71, 134, 196, 0.28)'; ctx.lineWidth = 0.9;
+        ctx.fillRect(-bw * 0.3, -bh * 0.3, bw * 0.6, bh * 0.6); ctx.strokeRect(-bw * 0.3, -bh * 0.3, bw * 0.6, bh * 0.6);
+      } else if (type === 'warehouse') {
+        ctx.fillStyle = '#0a1522'; ctx.strokeStyle = '#1a334d'; ctx.lineWidth = 1.2;
+        ctx.fillRect(-bw / 2, -bh / 2, bw, bh); ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+        ctx.strokeStyle = 'rgba(45, 92, 138, 0.25)'; ctx.lineWidth = 0.8;
+        for (let rx = -bw / 2 + 8; rx < bw / 2; rx += 8) {
+          ctx.beginPath(); ctx.moveTo(rx, -bh / 2); ctx.lineTo(rx, bh / 2); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function drawCityBlocksAndBuildings(ctx) {
+      for (let row = 0; row < 12; row++) {
+        for (let col = 0; col < 15; col++) {
+          const bx = 70 + col * 36 + (row % 2) * 12;
+          const by = 40 + row * 34;
+          if (bx + by * 0.55 > 680 || by > 440 - bx * 0.15) continue;
+          if (seededRandom() > 0.24) drawBuilding(ctx, bx, by, 16 + seededRandom() * 8, 12 + seededRandom() * 6, -0.45 + (seededRandom() - 0.5) * 0.15, 'house');
+        }
+      }
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 13; col++) {
+          const bx = 55 + col * 36, by = 540 + row * 36;
+          if (bx > 480 - (by - 540) * 0.3) continue;
+          if (seededRandom() > 0.22) drawBuilding(ctx, bx, by, 18 + seededRandom() * 7, 13 + seededRandom() * 5, 0.05, 'house');
+        }
+      }
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 9; col++) {
+          const bx = 610 + col * 38, by = 540 + row * 38;
+          if (bx - by * 0.45 > 720) continue;
+          if (seededRandom() > 0.2) drawBuilding(ctx, bx, by, 24, 15, -0.52, 'house');
+        }
+      }
+      const downtownBlocks = [
+        { x: 870, y: 270, w: 46, h: 36 }, { x: 930, y: 270, w: 38, h: 42 }, { x: 1015, y: 270, w: 50, h: 38 },
+        { x: 1085, y: 270, w: 44, h: 34 }, { x: 1155, y: 275, w: 48, h: 40 }, { x: 875, y: 335, w: 44, h: 46 },
+        { x: 935, y: 340, w: 40, h: 40 }, { x: 1020, y: 335, w: 52, h: 44 }, { x: 1090, y: 340, w: 48, h: 48 },
+        { x: 1165, y: 340, w: 54, h: 42 }, { x: 1235, y: 335, w: 42, h: 46 }, { x: 1045, y: 415, w: 56, h: 48 },
+        { x: 1125, y: 420, w: 62, h: 44 }, { x: 1205, y: 415, w: 50, h: 46 }, { x: 1085, y: 485, w: 54, h: 38 },
+        { x: 1160, y: 480, w: 48, h: 36 }
+      ];
+      downtownBlocks.forEach(b => drawBuilding(ctx, b.x, b.y, b.w, b.h, 0, 'downtown'));
+
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 7; c++) drawBuilding(ctx, 980 + c * 65, 25 + r * 42, 42, 24, 0, 'downtown');
+      }
+      const warehouses = [
+        { x: 1230, y: 630, w: 74, h: 36, a: -0.45 }, { x: 1320, y: 685, w: 82, h: 38, a: -0.45 },
+        { x: 1415, y: 625, w: 70, h: 34, a: -0.45 }, { x: 1265, y: 745, w: 68, h: 32, a: -0.45 },
+        { x: 1495, y: 690, w: 64, h: 36, a: 0 }
+      ];
+      warehouses.forEach(wh => drawBuilding(ctx, wh.x, wh.y, wh.w, wh.h, wh.a, 'warehouse'));
+    }
+
+    function drawRoadPath(ctx, points, outerWidth, innerWidth, isHighway = false) {
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(points[0][0], points[0][1]);
+      for (let i = 1; i < points.length; i++) {
+        if (points[i].length === 6) ctx.bezierCurveTo(points[i][0], points[i][1], points[i][2], points[i][3], points[i][4], points[i][5]);
+        else ctx.lineTo(points[i][0], points[i][1]);
+      }
+      ctx.strokeStyle = isHighway ? '#234669' : '#1b3552'; ctx.lineWidth = outerWidth; ctx.stroke();
+      ctx.strokeStyle = isHighway ? '#0d1e30' : '#091524'; ctx.lineWidth = innerWidth; ctx.stroke();
+      if (isHighway) { ctx.strokeStyle = 'rgba(78, 148, 212, 0.35)'; ctx.lineWidth = 1.2; ctx.stroke(); }
+      ctx.restore();
+    }
+
+    function drawSecondaryStreets(ctx) {
+      drawRoadPath(ctx, [[220, -10], [45, 360], [18, 520]], 9, 6);
+      drawRoadPath(ctx, [[310, -10], [145, 380], [115, 495]], 9, 6);
+      drawRoadPath(ctx, [[120, 120], [520, 310]], 8, 5);
+      drawRoadPath(ctx, [[70, 260], [430, 420]], 8, 5);
+      drawRoadPath(ctx, [[360, 40], [720, 270]], 9, 6);
+      drawRoadPath(ctx, [[40, 585], [475, 585], [510, 640], [495, 760], [210, 825], [40, 770]], 9, 6);
+      drawRoadPath(ctx, [[145, 585], [145, 890]], 8, 5);
+      drawRoadPath(ctx, [[250, 585], [250, 880]], 8, 5);
+      drawRoadPath(ctx, [[365, 585], [365, 845]], 8, 5);
+      drawRoadPath(ctx, [[40, 685], [495, 685]], 8, 5);
+      drawRoadPath(ctx, [[600, 550], [875, 415]], 8, 5);
+      drawRoadPath(ctx, [[615, 635], [925, 480]], 8, 5);
+      drawRoadPath(ctx, [[645, 725], [975, 555]], 8, 5);
+      drawRoadPath(ctx, [[675, 815], [1025, 635]], 9, 6);
+      drawRoadPath(ctx, [[625, 535], [765, 890]], 8, 5);
+      drawRoadPath(ctx, [[725, 490], [865, 780]], 8, 5);
+      drawRoadPath(ctx, [[815, 445], [965, 720]], 8, 5);
+      drawRoadPath(ctx, [[810, 240], [1265, 240]], 9, 6);
+      drawRoadPath(ctx, [[800, 310], [1295, 310]], 10, 7);
+      drawRoadPath(ctx, [[845, 385], [1285, 385]], 9, 6);
+      drawRoadPath(ctx, [[910, 210], [910, 415]], 9, 6);
+      drawRoadPath(ctx, [[995, 210], [995, 525]], 9, 6);
+      drawRoadPath(ctx, [[1075, 210], [1075, 535]], 9, 6);
+      drawRoadPath(ctx, [[1145, 210], [1145, 520]], 9, 6);
+      drawRoadPath(ctx, [[1215, 210], [1215, 490]], 9, 6);
+      drawRoadPath(ctx, [[950, 60], [1580, 60]], 9, 6);
+      drawRoadPath(ctx, [[920, 115], [1580, 115]], 10, 7);
+      drawRoadPath(ctx, [[1100, -10], [1100, 215]], 9, 6);
+      drawRoadPath(ctx, [[1250, -10], [1250, 200]], 9, 6);
+      drawRoadPath(ctx, [[1390, -10], [1390, 220]], 9, 6);
+      drawRoadPath(ctx, [[1160, 635], [1485, 470]], 9, 6);
+      drawRoadPath(ctx, [[1210, 715], [1565, 535]], 9, 6);
+      drawRoadPath(ctx, [[1240, 600], [1355, 815]], 9, 6);
+    }
+
+    function drawHighwaysAndBridges(ctx) {
+      drawRoadPath(ctx, [[155, 915], [430, 880, 540, 760, 565, 570], [595, 345, 735, 225, 935, -15]], 16, 11, true);
+      drawRoadPath(ctx, [[-20, 535], [340, 535, 555, 450, 695, 405], [840, 360, 965, 385, 1025, 495], [1110, 650, 1210, 795, 1275, 915]], 16, 11, true);
+      drawRoadPath(ctx, [[990, 445], [1135, 495, 1275, 465, 1335, 340], [1395, 215, 1485, 165, 1620, 145]], 14, 9, true);
+      drawRoadPath(ctx, [[555, 560], [635, 440, 765, 385, 935, 395]], 11, 7, true);
+    }
+
+    function drawLabels(ctx) {
+      ctx.save();
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const districts = [
+        { text: 'NORTH SUBURBS', x: 355, y: 155 }, { text: 'WEST HIGHWAY', x: 365, y: 695 },
+        { text: 'CORRIDOR', x: 365, y: 726 }, { text: 'DOWNTOWN', x: 1125, y: 315 },
+        { text: 'CENTRAL', x: 1125, y: 346 }, { text: 'INDUSTRIAL', x: 1415, y: 760 },
+        { text: 'DOCKS', x: 1415, y: 791 }
+      ];
+      ctx.font = '600 22px "Segoe UI", Roboto, sans-serif';
+      districts.forEach(d => {
+        ctx.fillStyle = 'rgba(5, 11, 20, 0.75)'; ctx.fillText(d.text, d.x + 1.5, d.y + 1.5);
+        ctx.fillStyle = 'rgba(164, 184, 178, 0.65)'; ctx.fillText(d.text, d.x, d.y);
+      });
+
+      ctx.font = '500 11px "Segoe UI", Roboto, sans-serif';
+      const streets = [
+        { text: 'Evergreen Terr', x: 385, y: 92, a: 0.45 }, { text: 'Oakridge Hwy', x: 675, y: 185, a: 0.65 },
+        { text: 'Evergreen Terr', x: 185, y: 335, a: 0.42 }, { text: 'Grand Ave', x: 305, y: 583, a: 0 },
+        { text: 'Evergreen Terr', x: 335, y: 792, a: -0.26 }, { text: 'WESTWAY CORRIDOR', x: 575, y: 575, a: -1.35 },
+        { text: 'Grand Ave', x: 745, y: 530, a: -0.46 }, { text: 'Oakridge Hwy', x: 850, y: 810, a: -1.25 },
+        { text: 'Grand Ave', x: 960, y: 270, a: 0 }, { text: 'Grand Ave', x: 1055, y: 215, a: 0 },
+        { text: 'Oakridge Hwy', x: 1120, y: 113, a: 0 }, { text: 'Grand Ave', x: 1045, y: 60, a: 0 },
+        { text: 'Industrial Way', x: 1295, y: 565, a: -0.45 }, { text: 'Industrial Way', x: 1275, y: 785, a: 1.05 }
+      ];
+      streets.forEach(s => {
+        ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.a);
+        ctx.fillStyle = 'rgba(5, 11, 20, 0.85)'; ctx.fillText(s.text, 1, 1);
+        ctx.fillStyle = 'rgba(156, 182, 209, 0.72)'; ctx.fillText(s.text, 0, 0);
+        ctx.restore();
+      });
+      ctx.restore();
+    }
+
+    function drawStationHQ(ctx, x, y) {
+      ctx.save();
+      ctx.translate(x, y);
+      const glow = ctx.createRadialGradient(0, 0, 8, 0, 0, 56);
+      glow.addColorStop(0, 'rgba(34, 152, 235, 0.35)'); glow.addColorStop(1, 'rgba(34, 152, 235, 0)');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 56, 0, Math.PI * 2); ctx.fill();
+
+      ctx.beginPath(); ctx.moveTo(-22, -24); ctx.lineTo(0, -30); ctx.lineTo(22, -24);
+      ctx.lineTo(22, 4); ctx.quadraticCurveTo(22, 20, 0, 28); ctx.quadraticCurveTo(-22, 20, -22, 4); ctx.closePath();
+      const badgeGrad = ctx.createLinearGradient(0, -30, 0, 28);
+      badgeGrad.addColorStop(0, '#164e87'); badgeGrad.addColorStop(1, '#0b2545');
+      ctx.fillStyle = badgeGrad; ctx.fill();
+      ctx.strokeStyle = '#5bb8ff'; ctx.lineWidth = 2.2; ctx.stroke();
+
+      ctx.strokeStyle = '#e0f2fe'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.moveTo(-12, -5); ctx.lineTo(0, -14); ctx.lineTo(12, -5); ctx.stroke();
+      ctx.strokeRect(-9, -5, 18, 15);
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.moveTo(-5, 0); ctx.lineTo(5, 0); ctx.moveTo(-5, 4); ctx.lineTo(5, 4); ctx.moveTo(-5, 8); ctx.lineTo(5, 8); ctx.stroke();
+
+      ctx.font = '600 13px "Segoe UI", Roboto, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(4, 9, 17, 0.9)'; ctx.fillText('STATION HQ', 1, 46);
+      ctx.fillStyle = '#cbd5e1'; ctx.fillText('STATION HQ', 0, 45);
+      ctx.restore();
+    }
+
+    function drawCanvasDynamicEntities(ctx) {
+      openIncidents.forEach(inc => {
+        const { x, y } = inc.canvasCoords;
+        const isSelected = inc.callId === selectedIncidentId;
+        const pulse = (isSelected ? 22 : 16) + (Date.now() % 1000) / 50;
+
+        ctx.strokeStyle = isSelected ? 'rgba(56, 189, 248, 0.95)' : 'rgba(244, 63, 94, 0.85)';
+        ctx.lineWidth = isSelected ? 3.5 : 2.5;
+        ctx.beginPath(); ctx.arc(x, y, pulse, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.fillStyle = inc.isBackup ? '#d97706' : '#e11d48';
+        ctx.beginPath(); ctx.arc(x, y, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = isSelected ? '#38bdf8' : '#fda4af'; ctx.lineWidth = 2.5; ctx.stroke();
+
+        ctx.fillStyle = '#ffffff'; ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center';
+        ctx.fillText('!', x, y + 5);
+
+        const boxW = 205;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(x + 18, y - 18, boxW, 36);
+        ctx.strokeStyle = isSelected ? '#38bdf8' : '#e11d48'; ctx.lineWidth = isSelected ? 2 : 1.4;
+        ctx.strokeRect(x + 18, y - 18, boxW, 36);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = isSelected ? '#38bdf8' : '#f43f5e';
+        ctx.font = 'bold 11px monospace';
+        const statusTag = inc.dispatched ? 'UNITS ASSIGNED' : formatTime(inc.deadlineRemaining);
+        ctx.fillText(`${inc.callId} • ${statusTag}`, x + 24, y - 4);
+        ctx.fillStyle = '#cbd5e1'; ctx.font = '10px sans-serif';
+        ctx.fillText(`${inc.type} (${inc.severity})`, x + 24, y + 10);
+      });
+
+      fleet.forEach(v => {
+        if (v.status === 'AVAILABLE') return;
+        const { x, y } = v.currentCanvas;
+        const unitColor = v.category === 'Police' ? '#3b82f6' : v.category === 'Fire' ? '#ef4444' : '#10b981';
+
+        if (v.status === 'EN_ROUTE' && v.routeCanvas.length > 1) {
+          ctx.strokeStyle = unitColor; ctx.lineWidth = 3; ctx.setLineDash([8, 6]);
+          ctx.beginPath(); ctx.moveTo(x, y);
+          for (let i = 1; i < v.routeCanvas.length; i++) ctx.lineTo(v.routeCanvas[i].x, v.routeCanvas[i].y);
+          ctx.stroke(); ctx.setLineDash([]);
+        }
+
+        const flash = Math.floor(Date.now() / 220) % 2 === 0;
+        ctx.fillStyle = flash ? '#ef4444' : '#38bdf8';
+        ctx.beginPath(); ctx.arc(x, y, 13, 0, Math.PI * 2); ctx.fill();
+
+        ctx.fillStyle = unitColor;
+        ctx.beginPath(); ctx.arc(x, y, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.stroke();
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+        ctx.fillRect(x + 14, y - 12, 145, 22);
+        ctx.strokeStyle = unitColor; ctx.lineWidth = 1.2;
+        ctx.strokeRect(x + 14, y - 12, 145, 22);
+
+        ctx.fillStyle = '#f8fafc'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'left';
+        const tag = v.status === 'EN_ROUTE' ? `${v.name} (${v.timeRemaining}s)` : `${v.name} [${v.resolveProgress}%]`;
+        ctx.fillText(tag, x + 19, y + 3);
+      });
+    }
+
+    function canvasAnimationLoop() {
+      renderHighDetailCanvasMap('fullFallbackCanvas');
+      renderHighDetailCanvasMap('previewFallbackCanvas');
+      requestAnimationFrame(canvasAnimationLoop);
+    }
+
+    // Allow clicking directly on incident pins on the Live Tactical Map canvas
+    function handleMapCanvasClick(event) {
+      const canvas = document.getElementById('fullFallbackCanvas');
+      if (!canvas || openIncidents.length === 0) return;
+
+      const rect = canvas.getBoundingClientRect();
+      const clickX = event.clientX - rect.left;
+      const clickY = event.clientY - rect.top;
+
+      const w = rect.width;
+      const h = rect.height;
+      const scale = Math.max(w / VIRTUAL_W, h / VIRTUAL_H);
+      const offsetX = (w - VIRTUAL_W * scale) / 2;
+      const offsetY = (h - VIRTUAL_H * scale) / 2;
+
+      const virtualX = (clickX - offsetX) / scale;
+      const virtualY = (clickY - offsetY) / scale;
+
+      let closestPin = null;
+      let minDist = 48;
+      openIncidents.forEach(inc => {
+        const dx = inc.canvasCoords.x - virtualX;
+        const dy = inc.canvasCoords.y - virtualY;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= minDist) {
+          minDist = dist;
+          closestPin = inc;
+        }
+      });
+
+      if (closestPin) {
+        selectMapPin(closestPin.callId);
+      }
+    }
+
+    // ==========================================
+    // 5. NAVIGATION, TOASTS & UI REFRESH
+    // ==========================================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(el => el.classList.add('hidden'));
+      document.querySelectorAll('.nav-tab').forEach(el => {
+        el.classList.remove('bg-cyan-950/60', 'text-cyan-400', 'border-b-2', 'border-cyan-400');
+        el.classList.add('text-slate-400');
+      });
+      document.querySelectorAll('.mobile-nav-tab').forEach(el => {
+        el.classList.remove('text-cyan-400', 'bg-cyan-950/40', 'border-t-2', 'border-cyan-400');
+        el.classList.add('text-slate-400');
+      });
+
+      document.getElementById(`view-${tabId}`)?.classList.remove('hidden');
+      const btn = document.getElementById(`tab-${tabId}`);
+      if (btn) {
+        btn.classList.remove('text-slate-400');
+        btn.classList.add('bg-cyan-950/60', 'text-cyan-400', 'border-b-2', 'border-cyan-400');
+      }
+
+      const mobileTabKey = (tabId === 'building') ? 'callLog' : tabId;
+      const mBtn = document.getElementById(`mobile-tab-${mobileTabKey}`);
+      if (mBtn) {
+        mBtn.classList.remove('text-slate-400');
+        mBtn.classList.add('text-cyan-400', 'bg-cyan-950/40', 'border-t-2', 'border-cyan-400');
+      }
+
+      if (tabId === 'liveMap') {
+        updateMapHUD(true);
+        resizeTacticalCanvases();
+      } else if (tabId === 'shop') {
+        renderShopUI();
+      }
+      requestAnimationFrame(resizeTacticalCanvases);
+    }
+
+    function resizeTacticalCanvases() {
+      renderHighDetailCanvasMap('fullFallbackCanvas');
+      renderHighDetailCanvasMap('previewFallbackCanvas');
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+      const toast = document.createElement('div');
+      const borderCol = type === 'alert' ? 'border-red-500 bg-red-950/90 text-red-200' : 'border-cyan-500 bg-slate-900/90 text-slate-200';
+      toast.className = `pointer-events-auto border-l-4 ${borderCol} px-4 py-2.5 rounded-r shadow-xl text-xs font-semibold flex items-center justify-between gap-3`;
+      toast.innerHTML = `<span>${msg}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => toast.remove(), 4000);
+    }
+
+    function updateScoreUI() {
+      const safeResolved = Number(resolvedCount) || 0;
+      const safeSlots = Number(maxGarageSlots) || 4;
+      const tierInfo = getThreatTierInfo();
+
+      document.getElementById('scoreDisplay').textContent = `${score} PTS`;
+      document.getElementById('shopPointsText').textContent = `${score} PTS`;
+      document.getElementById('resolvedCount').textContent = `${safeResolved} Calls`;
+      document.getElementById('fleetCapacityTag').textContent = `Capacity: ${fleet.length} / ${safeSlots} Slots`;
+      document.getElementById('fleetCountBadge').textContent = fleet.length;
+      document.getElementById('garageSlotsDisplay').textContent = `${fleet.length} / ${safeSlots} Bays Used`;
+
+      const mobileFleetBadge = document.getElementById('mobileFleetCountBadge');
+      if (mobileFleetBadge) mobileFleetBadge.textContent = fleet.length;
+      const mobileGarage = document.getElementById('mobileHqGarageDisplay');
+      if (mobileGarage) mobileGarage.textContent = `${fleet.length} / ${safeSlots} Bays`;
+
+      // Threat Tier badges in Station HQ, Shop, and Mobile HQ Summary
+      const stationBadge = document.getElementById('stationThreatTierBadge');
+      if (stationBadge) {
+        stationBadge.className = `inline-flex items-center gap-1.5 text-xs font-mono font-bold px-3 py-1 rounded-full border self-start sm:self-auto ${tierInfo.badgeClasses}`;
+        stationBadge.innerHTML = `<i class="fa-solid fa-shield-halved"></i> ${tierInfo.label} • ${tierInfo.priceMultiplier}x Pricing • -${tierInfo.missedPenalty} PTS Penalty`;
+      }
+      const stationDesc = document.getElementById('stationThreatDesc');
+      if (stationDesc) stationDesc.textContent = tierInfo.summary;
+
+      const shopBadge = document.getElementById('shopThreatTierBadge');
+      if (shopBadge) {
+        shopBadge.className = `inline-flex items-center gap-1 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${tierInfo.badgeClasses}`;
+        shopBadge.textContent = `${tierInfo.label} • ${tierInfo.priceMultiplier}x Prices`;
+      }
+
+      const mobileTierBadge = document.getElementById('mobileHqThreatTierBadge');
+      if (mobileTierBadge) {
+        mobileTierBadge.className = `text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${tierInfo.badgeClasses}`;
+        mobileTierBadge.textContent = `${tierInfo.label} • ${tierInfo.priceMultiplier}x`;
+      }
+      const mobileTierDesc = document.getElementById('mobileHqThreatDesc');
+      if (mobileTierDesc) mobileTierDesc.textContent = tierInfo.summary;
+
+      // Dynamic overall rating
+      const totalLogged = callLogs.length;
+      const failedLogged = callLogs.filter(l => (l.points || '').startsWith('-')).length;
+      const pct = totalLogged === 0 ? 100 : Math.max(40, Math.round(((totalLogged - failedLogged) / totalLogged) * 100));
+      const grade = pct >= 90 ? 'Grade A' : pct >= 75 ? 'Grade B' : pct >= 60 ? 'Grade C' : 'Grade D';
+      const ratingText = `${grade} (${pct}%)`;
+      const ratingEl = document.getElementById('ratingDisplay');
+      if (ratingEl) ratingEl.textContent = ratingText;
+      const mobileRatingEl = document.getElementById('mobileHqRatingDisplay');
+      if (mobileRatingEl) mobileRatingEl.textContent = ratingText;
+
+      const openCount = openIncidents.length;
+      document.getElementById('openPinsCount').textContent = `${openCount} Active`;
+      document.getElementById('hudOpenCountBadge').textContent = `${openCount} Open`;
+
+      const mapBadge = document.getElementById('mapPinBadge');
+      if (mapBadge) {
+        mapBadge.textContent = openCount;
+        mapBadge.classList.toggle('hidden', openCount === 0);
+      }
+      const mobileMapBadge = document.getElementById('mobileMapPinBadge');
+      if (mobileMapBadge) {
+        mobileMapBadge.textContent = openCount;
+        mobileMapBadge.classList.toggle('hidden', openCount === 0);
+      }
+    }
+
+    // ==========================================
+    // 6. SHIFT HEARTBEAT & CALL QUEUING
+    // ==========================================
+    function getNextCallIntervalSeconds() {
+      if (resolvedCount < 3) return 18;
+      if (resolvedCount < 7) return 14;
+      return 11;
+    }
+
+    function toggleShift() {
+      isShiftActive = !isShiftActive;
+      const btn = document.getElementById('shiftToggleBtn');
+      const text = document.getElementById('shiftBtnText');
+
+      if (isShiftActive) {
+        text.textContent = 'Pause Shift';
+        btn.classList.replace('bg-emerald-600', 'bg-rose-600');
+        btn.classList.replace('hover:bg-emerald-500', 'hover:bg-rose-500');
+
+        clearInterval(shiftClockInterval);
+        shiftClockInterval = setInterval(() => {
+          shiftTimeMinutes++;
+          const hrs = Math.floor(shiftTimeMinutes / 60) % 24;
+          const mins = shiftTimeMinutes % 60;
+          const ampm = hrs >= 12 ? 'PM' : 'AM';
+          document.getElementById('shiftClock').textContent = `${(hrs % 12 || 12).toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')} ${ampm}`;
+        }, 1000);
+
+        secondsUntilNextCall = 2;
+        showToast(isTutorialMode ? "Training shift started! Stand by for your practice 911 call..." : "Shift active! Dispatch lines open.", 'info');
+        advanceTutorialOnAction('START_SHIFT');
+
+        if (isTutorialMode && !ringingCall && openIncidents.length === 0) {
+          setTimeout(() => {
+            if (isShiftActive && isTutorialMode && !ringingCall) triggerTrainingCall();
+          }, 900);
+        }
+      } else {
+        text.textContent = 'Start Shift';
+        btn.classList.replace('bg-rose-600', 'bg-emerald-600');
+        btn.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+        clearInterval(shiftClockInterval);
+        showToast("Shift paused.", 'info');
+      }
+    }
+
+    function promoteNextQueuedCall() {
+      if (ringingCall || incomingCallQueue.length === 0) return;
+      const nextCall = incomingCallQueue.shift();
+      ringCallOnTopBar(nextCall);
+    }
+
+    function startMasterDeadlineLoop() {
+      clearInterval(masterDeadlineInterval);
+      masterDeadlineInterval = setInterval(() => {
+        if (!isShiftActive) return;
+
+        // 1. Spawn calls on heartbeat (suppressed during Training Mode so calls never overlap!)
+        if (!isTutorialMode && !ringingCall && incomingCallQueue.length === 0) {
+          const maxConcurrentPins = fleet.length <= 4 ? 2 : 3;
+          const availableUnitsCount = fleet.filter(u => u.status === 'AVAILABLE').length;
+
+          if (openIncidents.length < maxConcurrentPins && availableUnitsCount >= 1) {
+            secondsUntilNextCall--;
+            if (secondsUntilNextCall <= 0) {
+              triggerRandomCall();
+              secondsUntilNextCall = getNextCallIntervalSeconds();
+            }
+          }
+        }
+
+        // 2. Ringing line timeout
+        if (ringingCall && !ringingCall.answered) {
+          ringingCall.ringTimeout--;
+          document.getElementById('callCountdown').textContent = formatTime(ringingCall.ringTimeout);
+          if (ringingCall.ringTimeout <= 0) {
+            if (isTutorialMode) {
+              ringingCall.ringTimeout = 45;
+            } else {
+              const penalty = getThreatTierInfo().missedPenalty;
+              showToast(`Missed incoming call ${ringingCall.callId}! -${penalty} PTS`, 'alert');
+              score = Math.max(0, score - penalty);
+              callLogs.unshift({
+                id: ringingCall.callId,
+                caller: ringingCall.callerName,
+                type: ringingCall.type,
+                units: 'None (Missed Call)',
+                outcome: `Missed Ringing Call`,
+                points: `-${penalty}`
+              });
+              renderCallLogs();
+              updateScoreUI();
+              persistProgress();
+              ringingCall = null;
+              closeTopCallBar();
+              promoteNextQueuedCall();
+              secondsUntilNextCall = 8;
+            }
+          }
+        }
+
+        // 3. Priority Dispatch Deadlines on Open Map Pins (paused during Training Mode)
+        if (!isTutorialMode) {
+          for (let i = openIncidents.length - 1; i >= 0; i--) {
+            const inc = openIncidents[i];
+            if (!inc.dispatched) {
+              inc.deadlineRemaining--;
+              if (inc.callId === selectedIncidentId) {
+                const dlEl = document.getElementById('mapBriefingDeadline');
+                if (dlEl) dlEl.textContent = `Window: ${formatTime(inc.deadlineRemaining)}`;
+              }
+
+              if (inc.deadlineRemaining <= 0) {
+                const penalty = getThreatTierInfo().missedPenalty;
+                showToast(`Priority window expired for ${inc.callId} (${inc.type})! -${penalty} PTS`, 'alert');
+                score = Math.max(0, score - penalty);
+                callLogs.unshift({
+                  id: inc.callId,
+                  caller: inc.callerName,
+                  type: inc.type,
+                  units: 'None (Timed Out)',
+                  outcome: 'Priority Window Expired',
+                  points: `-${penalty}`
+                });
+                renderCallLogs();
+                persistProgress();
+
+                if (inc.isBackup && inc.primaryUnits) {
+                  returnUnitsToBase(inc.primaryUnits);
+                }
+                if (ringingCall && ringingCall.callId === inc.callId) {
+                  ringingCall = null;
+                  closeTopCallBar();
+                  promoteNextQueuedCall();
+                }
+                openIncidents.splice(i, 1);
+                if (selectedIncidentId === inc.callId) {
+                  selectedIncidentId = openIncidents.length > 0 ? openIncidents[0].callId : null;
+                }
+                updateScoreUI();
+                updateMapHUD(true);
+              }
+            }
+          }
+        }
+
+        refreshMapHUDLabelsInPlace();
+      }, 1000);
+    }
+
+    function ringCallOnTopBar(callObj) {
+      ringingCall = callObj;
+      sounds.playRing();
+      const topBar = document.getElementById('topCallBar');
+      topBar.classList.replace('top-bar-hidden', 'top-bar-visible');
+      // State 1 — Ringing: pin floating overlay to top of viewport so visible from any scroll position
+      topBar.classList.add('fixed', 'top-0', 'inset-x-0', 'z-50', 'shadow-2xl');
+      document.getElementById('topBarTrunkTag').textContent = callObj.isBackup ? 'ON-SCENE BACKUP CALL' : 'Incoming 911 Trunk';
+      document.getElementById('callerNameHeader').textContent = callObj.isBackup ? `[BACKUP] ${callObj.callerName}` : `Caller ID: ${callObj.callerName}`;
+      document.getElementById('callPriorityBadge').textContent = `Priority: ${callObj.severity} (${formatTime(callObj.deadlineRemaining)} Window)`;
+      document.getElementById('callBadge').classList.remove('hidden');
+      document.getElementById('mobileCallBadge')?.classList.remove('hidden');
+      document.getElementById('pickupCallBtn').classList.remove('hidden');
+      document.getElementById('hangupCallBtn').classList.add('hidden');
+      document.getElementById('incomingCallTimer').classList.remove('hidden');
+      document.getElementById('callCountdown').textContent = formatTime(callObj.ringTimeout);
+    }
+
+    function triggerTrainingCall() {
+      const template = JSON.parse(JSON.stringify(callScenarios[2]));
+      const callObj = {
+        ...template,
+        callId: 'TRAIN-101',
+        answered: false,
+        ringTimeout: 60,
+        initialWindow: 180,
+        deadlineRemaining: 180,
+        dispatched: false,
+        isBackup: false
+      };
+      ringCallOnTopBar(callObj);
+    }
+
+    function triggerRandomCall() {
+      if (!isShiftActive || ringingCall || isTutorialMode) return;
+
+      const tierInfo = getThreatTierInfo();
+      const eligibleScenarios = callScenarios.filter(s => !s.specialistTier || tierInfo.tier >= s.specialistTier);
+      const usedRoutes = new Set(openIncidents.map(i => i.routeKey));
+      const availableScenarios = eligibleScenarios.filter(s => !usedRoutes.has(s.routeKey));
+      const pool = availableScenarios.length > 0 ? availableScenarios : eligibleScenarios;
+
+      // Weight Critical/High calls more frequently in Tier 2 & Tier 3
+      const weightedPool = [];
+      pool.forEach(s => {
+        const isHighSev = s.severity === 'Critical' || s.severity === 'High';
+        let weight = 1;
+        if (tierInfo.tier === 2 && isHighSev) weight = 3;
+        else if (tierInfo.tier === 3 && (isHighSev || s.specialistTier)) weight = 5;
+        for (let w = 0; w < weight; w++) weightedPool.push(s);
+      });
+
+      const template = JSON.parse(JSON.stringify(weightedPool[Math.floor(Math.random() * weightedPool.length)]));
+      const windowSec = PRIORITY_WINDOWS[template.severity] || 75;
+
+      const callObj = {
+        ...template,
+        callId: `CALL-${Math.floor(100 + Math.random() * 900)}`,
+        answered: false,
+        ringTimeout: 35,
+        initialWindow: windowSec,
+        deadlineRemaining: windowSec,
+        dispatched: false,
+        isBackup: false
+      };
+
+      ringCallOnTopBar(callObj);
+    }
+
+    function triggerIncomingBackupCall(parentCall, escalation, primaryUnits) {
+      const backupWindow = PRIORITY_WINDOWS['URGENT BACKUP'];
+      const backupObj = {
+        callId: `${parentCall.callId}-BK`,
+        parentCallId: parentCall.callId,
+        callerName: escalation.callerUnit,
+        location: parentCall.location,
+        type: `${parentCall.type} (BACKUP)`,
+        severity: 'URGENT BACKUP',
+        recommended: escalation.recommendedBackup,
+        requiredCategories: [escalation.requiredBackupCategory],
+        canvasCoords: parentCall.canvasCoords,
+        routeKey: parentCall.routeKey,
+        message: escalation.message,
+        dialogues: escalation.dialogues,
+        primaryUnits: primaryUnits,
+        parentCall: parentCall,
+        answered: false,
+        ringTimeout: 35,
+        initialWindow: backupWindow,
+        deadlineRemaining: backupWindow,
+        dispatched: false,
+        isBackup: true
+      };
+
+      openIncidents.push(backupObj);
+      selectedIncidentId = backupObj.callId;
+      updateScoreUI();
+      updateMapHUD(true);
+
+      if (!ringingCall) {
+        ringCallOnTopBar(backupObj);
+      } else {
+        incomingCallQueue.push(backupObj);
+        sounds.playAlert();
+        showToast(`URGENT BACKUP queued & pinned on map for ${parentCall.callId}!`, 'alert');
+      }
+    }
+
+    function pickupIncomingLine() {
+      if (!ringingCall) return;
+      sounds.playSquelch();
+      ringingCall.answered = true;
+      tutorialQuestionsAsked = 0;
+
+      // State 2 — Active: dock topCallBar back into normal page layout flow
+      const topBar = document.getElementById('topCallBar');
+      topBar?.classList.remove('fixed', 'top-0', 'inset-x-0');
+
+      if (!openIncidents.some(i => i.callId === ringingCall.callId)) {
+        openIncidents.push(ringingCall);
+      }
+      selectedIncidentId = ringingCall.callId;
+      updateScoreUI();
+      updateMapHUD(true);
+
+      document.getElementById('incomingCallTimer').classList.add('hidden');
+      document.getElementById('pickupCallBtn').classList.add('hidden');
+      document.getElementById('hangupCallBtn').classList.remove('hidden');
+      document.getElementById('idleCallPlaceholder').classList.add('hidden');
+      document.getElementById('activeCallWorkspace').classList.remove('hidden');
+
+      const windowLabel = formatTime(ringingCall.deadlineRemaining);
+
+      if (ringingCall.isBackup) {
+        document.getElementById('intakeFormHeader').innerHTML = `<i class="fa-solid fa-radio text-rose-400"></i> Backup Request Dispatch`;
+        document.getElementById('callIdTag').textContent = `BACKUP: ${ringingCall.callId}`;
+        document.getElementById('formCaller').value = ringingCall.callerName;
+        document.getElementById('formLocation').value = ringingCall.location;
+        document.getElementById('formType').value = ringingCall.type;
+        document.getElementById('formSeverity').value = `${ringingCall.severity} (${windowLabel})`;
+        document.getElementById('formRecommended').textContent = `Recommended Backup: ${ringingCall.recommended}`;
+
+        const escBox = document.getElementById('escalationAlertBox');
+        escBox.classList.remove('hidden');
+        document.getElementById('escalationMsg').textContent = ringingCall.message;
+        document.getElementById('escalationTimerText').textContent = windowLabel;
+
+        const chat = document.getElementById('dialogueChatHistory');
+        chat.innerHTML = `
+          <div class="text-center text-rose-400 py-1 text-[11px] font-mono">=== ON-SCENE PRIORITY BACKUP LINE ===</div>
+          <div class="bg-red-950/70 border border-red-700/70 p-2 rounded text-red-200 mb-1.5">
+            <strong>${ringingCall.callerName}:</strong> "${ringingCall.message}"
+          </div>
+        `;
+
+        const optsGrid = document.getElementById('dialogueOptionsGrid');
+        optsGrid.innerHTML = '';
+        ringingCall.dialogues.forEach((d, idx) => {
+          const b = document.createElement('button');
+          b.className = 'text-left bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2 rounded text-xs text-slate-300 transition hover:border-rose-500/50 flex items-center gap-1.5';
+          b.innerHTML = `<span class="text-rose-400 font-mono font-bold">[${idx + 1}]</span> <span>${d.q}</span>`;
+          b.onclick = () => {
+            sounds.playSquelch();
+            chat.innerHTML += `<div class="text-cyan-400"><strong>Dispatcher:</strong> "${d.q}"</div><div class="text-amber-300 mb-1"><strong>${ringingCall.callerName}:</strong> "${d.a}"</div>`;
+            chat.scrollTop = chat.scrollHeight;
+          };
+          optsGrid.appendChild(b);
+        });
+      } else {
+        document.getElementById('intakeFormHeader').innerHTML = `<i class="fa-solid fa-file-invoice"></i> Incident Intake Form`;
+        document.getElementById('callIdTag').textContent = `ID: ${ringingCall.callId}`;
+        document.getElementById('formCaller').value = '-- Query Caller --';
+        document.getElementById('formLocation').value = '-- Query Location --';
+        document.getElementById('formType').value = '-- Query Type --';
+        document.getElementById('formSeverity').value = `${ringingCall.severity} (${windowLabel} Window)`;
+        document.getElementById('formRecommended').textContent = '-- Query Dialogue --';
+        document.getElementById('escalationAlertBox').classList.add('hidden');
+
+        const optsGrid = document.getElementById('dialogueOptionsGrid');
+        optsGrid.innerHTML = '';
+        ringingCall.dialogues.forEach((d, idx) => {
+          const b = document.createElement('button');
+          b.className = 'text-left bg-slate-950 hover:bg-slate-800 border border-slate-800 p-2 rounded text-xs text-slate-300 transition hover:border-cyan-500/50 flex items-center gap-1.5';
+          b.innerHTML = `<span class="text-cyan-400 font-mono font-bold">[${idx + 1}]</span> <span>${d.q}</span>`;
+          b.onclick = () => selectDialogueOption(d);
+          optsGrid.appendChild(b);
+        });
+
+        document.getElementById('dialogueChatHistory').innerHTML = `<div class="text-center text-slate-500 py-1 text-[11px] font-mono">=== 911 LINE CONNECTED (PINNED TO MAP) ===</div>`;
+      }
+
+      renderFormDispatchUnitsList();
+      switchTab('activeCall');
+      if (window.innerWidth < 768) {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      requestAnimationFrame(resizeTacticalCanvases);
+      advanceTutorialOnAction('PICKUP_CALL');
+    }
+
+    function selectDialogueOption(d) {
+      if (!ringingCall) return;
+      sounds.playSquelch();
+      tutorialQuestionsAsked++;
+      const chat = document.getElementById('dialogueChatHistory');
+      chat.innerHTML += `
+        <div class="text-cyan-400"><strong>Dispatcher:</strong> "${d.q}"</div>
+        <div class="text-emerald-300 mb-1.5"><strong>Caller (${ringingCall.callerName}):</strong> "${d.a}"</div>
+      `;
+      chat.scrollTop = chat.scrollHeight;
+
+      if (d.fill === 'caller') document.getElementById('formCaller').value = ringingCall.callerName;
+      if (d.fill === 'location') document.getElementById('formLocation').value = ringingCall.location;
+      if (d.fill === 'type') {
+        document.getElementById('formType').value = ringingCall.type;
+        document.getElementById('formRecommended').textContent = `Recommended: ${ringingCall.recommended}`;
+      }
+
+      if (tutorialQuestionsAsked >= 2) {
+        advanceTutorialOnAction('ASK_QUESTIONS');
+      }
+    }
+
+    function deferToMapQueue() {
+      if (!ringingCall) return;
+      const savedId = ringingCall.callId;
+      const savedWindow = formatTime(ringingCall.deadlineRemaining);
+      selectedIncidentId = savedId;
+      ringingCall = null;
+      closeTopCallBar();
+      updateScoreUI();
+      updateMapHUD(true);
+      showToast(`${savedId} pinned to Live Tactical Map (${savedWindow} window).`, 'info');
+      advanceTutorialOnAction('PIN_AND_HOLD');
+      promoteNextQueuedCall();
+      secondsUntilNextCall = getNextCallIntervalSeconds();
+    }
+
+    function hangupCurrentLine() {
+      if (ringingCall && ringingCall.answered) {
+        deferToMapQueue();
+      } else {
+        ringingCall = null;
+        closeTopCallBar();
+        promoteNextQueuedCall();
+        secondsUntilNextCall = getNextCallIntervalSeconds();
+      }
+    }
+
+    function closeTopCallBar() {
+      const topBar = document.getElementById('topCallBar');
+      topBar?.classList.remove('fixed', 'top-0', 'inset-x-0');
+      topBar?.classList.replace('top-bar-visible', 'top-bar-hidden');
+      document.getElementById('pickupCallBtn')?.classList.remove('hidden');
+      document.getElementById('hangupCallBtn')?.classList.add('hidden');
+      document.getElementById('callBadge')?.classList.add('hidden');
+      document.getElementById('mobileCallBadge')?.classList.add('hidden');
+      document.getElementById('escalationAlertBox')?.classList.add('hidden');
+      document.getElementById('idleCallPlaceholder')?.classList.remove('hidden');
+      document.getElementById('activeCallWorkspace')?.classList.add('hidden');
+    }
+
+    function renderFormDispatchUnitsList() {
+      const list = document.getElementById('dispatchUnitsList');
+      if (!list) return;
+      list.innerHTML = '';
+
+      fleet.forEach(v => {
+        const disabled = v.status !== 'AVAILABLE' || !ringingCall;
+        const label = document.createElement('label');
+        label.className = `flex items-center justify-between p-2 min-h-[44px] rounded border text-xs cursor-pointer ${
+          disabled ? 'bg-slate-950/40 border-slate-900 opacity-60' : 'bg-slate-950 hover:bg-slate-800 border-slate-800'
+        }`;
+        label.innerHTML = `
+          <div class="flex items-center space-x-2">
+            <input type="checkbox" value="${v.id}" ${disabled ? 'disabled' : ''} class="unit-form-checkbox w-4 h-4 accent-cyan-500">
+            <span class="font-bold text-slate-200">${v.name}</span>
+            <span class="text-[10px] text-slate-400">(${v.category})</span>
+          </div>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded font-bold ${
+            v.status === 'AVAILABLE' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
+          }">${v.status === 'ON_SCENE' ? `ON_SCENE (${v.resolveProgress}%)` : v.status}</span>
+        `;
+        list.appendChild(label);
+      });
+    }
+
+    // ==========================================
+    // 7. ROAD-WAYPOINT INTERPOLATION & DISPATCH
+    // ==========================================
+    function interpolatePath(points, t) {
+      if (!points || points.length === 0) return { ...STATION_HQ_CANVAS };
+      if (t <= 0) return { ...points[0] };
+      if (t >= 1) return { ...points[points.length - 1] };
+      const totalSegments = points.length - 1;
+      const scaled = t * totalSegments;
+      const segIdx = Math.min(totalSegments - 1, Math.floor(scaled));
+      const segT = scaled - segIdx;
+      const p1 = points[segIdx];
+      const p2 = points[segIdx + 1];
+      return { x: p1.x + (p2.x - p1.x) * segT, y: p1.y + (p2.y - p1.y) * segT };
+    }
+
+    function executeDispatchUnits(targetIncident, dispatchedIds) {
+      if (!targetIncident) {
+        showToast("No active incident pin selected!", 'alert');
+        return;
+      }
+      if (dispatchedIds.length === 0) {
+        showToast("Select at least 1 available unit to dispatch!", 'alert');
+        return;
+      }
+
+      const dispatchedUnits = fleet.filter(v => dispatchedIds.includes(v.id) && v.status === 'AVAILABLE');
+      if (dispatchedUnits.length === 0) {
+        showToast("Selected units are no longer available!", 'alert');
+        return;
+      }
+
+      targetIncident.dispatched = true;
+      targetIncident.dispatchedRemaining = targetIncident.deadlineRemaining;
+      targetIncident.initialWindow = targetIncident.initialWindow || targetIncident.deadlineRemaining || 30;
+      selectedMapUnitIds.clear();
+
+      const streetPath = STREET_PATHS_CANVAS[targetIncident.routeKey] || [STATION_HQ_CANVAS, targetIncident.canvasCoords];
+
+      dispatchedUnits.forEach(v => {
+        v.status = 'EN_ROUTE';
+        v.routeCanvas = streetPath.map(pt => ({ ...pt }));
+        v.currentCanvas = { ...STATION_HQ_CANVAS };
+
+        const transitSec = getUnitTransitSeconds(v, targetIncident);
+        v._transitSec = transitSec;
+        v.timeRemaining = transitSec;
+
+        let elapsed = 0;
+        const moveInterval = setInterval(() => {
+          if (v.status !== 'EN_ROUTE') { clearInterval(moveInterval); return; }
+          elapsed++;
+          v.timeRemaining = Math.max(0, transitSec - elapsed);
+          const progress = Math.min(1, elapsed / transitSec);
+
+          v.currentCanvas = interpolatePath(v.routeCanvas, progress);
+
+          if (elapsed >= transitSec) {
+            clearInterval(moveInterval);
+            v.status = 'ON_SCENE';
+            v.currentCanvas = { ...targetIncident.canvasCoords };
+            v.resolveProgress = 0;
+
+            const allArrived = dispatchedUnits.every(u => u.status === 'ON_SCENE');
+            if (allArrived) {
+              const reqArrivalTimes = (targetIncident.requiredCategories || []).map(reqCat => {
+                const matching = dispatchedUnits.filter(u => u.category === reqCat);
+                if (matching.length === 0) return transitSec;
+                return Math.min(...matching.map(u => u._transitSec || transitSec));
+              });
+              const requiredArrivalSec = reqArrivalTimes.length > 0 ? Math.max(...reqArrivalTimes) : transitSec;
+              targetIncident.arrivalWindowRemaining = Math.max(0, (targetIncident.dispatchedRemaining ?? targetIncident.deadlineRemaining) - requiredArrivalSec);
+
+              if (targetIncident.isBackup) {
+                startBackupSceneResolution(v, targetIncident, dispatchedUnits);
+              } else {
+                startPrimarySceneResolution(v, targetIncident, dispatchedUnits);
+              }
+            }
+            renderFleetGrid();
+            renderFormDispatchUnitsList();
+            updateMapHUD(true);
+          }
+        }, 1000);
+      });
+
+      sounds.playAlert();
+      showToast(`${dispatchedUnits.length} unit(s) dispatched to ${targetIncident.callId}!`, 'info');
+      advanceTutorialOnAction('DISPATCH_UNITS');
+
+      if (ringingCall && ringingCall.callId === targetIncident.callId) {
+        ringingCall = null;
+        closeTopCallBar();
+        promoteNextQueuedCall();
+      }
+
+      renderFleetGrid();
+      renderFormDispatchUnitsList();
+      updateMapHUD(true);
+      secondsUntilNextCall = getNextCallIntervalSeconds();
+    }
+
+    function startPrimarySceneResolution(unit, call, allPrimaryUnits) {
+      if (call._sceneStarted) return;
+      call._sceneStarted = true;
+
+      const sentCategories = allPrimaryUnits.map(u => u.category);
+      const missingPrimary = call.requiredCategories.filter(req => !sentCategories.includes(req));
+
+      if (missingPrimary.length > 0) {
+        sounds.playAlert();
+        showToast(`${unit.name} on scene: Missing ${missingPrimary.join(', ')}! Incident failed (-25 PTS).`, 'alert');
+        score = Math.max(0, score - 25);
+        updateScoreUI();
+        persistProgress();
+
+        callLogs.unshift({
+          id: call.callId,
+          caller: call.callerName,
+          type: call.type,
+          units: allPrimaryUnits.map(u => u.name).join(', '),
+          outcome: `Failed (Missing ${missingPrimary.join(', ')})`,
+          points: '-25'
+        });
+        renderCallLogs();
+        removeOpenIncident(call.callId);
+        returnUnitsToBase(allPrimaryUnits);
+        return;
+      }
+
+      let elapsed = 0;
+      const isFireOrHazard = call.requiredCategories.includes('Fire') || /fire|hazmat|chemical/i.test(call.type);
+      const hasHeavyLadder = allPrimaryUnits.some(u => getVehicleModelKey(u) === 'heavy_ladder_truck');
+      const duration = (isFireOrHazard && hasHeavyLadder) ? 5 : 10;
+      const resInterval = setInterval(() => {
+        elapsed++;
+        allPrimaryUnits.forEach(u => {
+          if (u.status === 'ON_SCENE') u.resolveProgress = Math.min(100, Math.round((elapsed / duration) * 100));
+        });
+        renderFleetGrid();
+
+        if (elapsed >= duration) {
+          clearInterval(resInterval);
+          if (call.escalation && !call._escalationTriggered && !isTutorialMode) {
+            const neededBackup = call.escalation.requiredBackupCategory;
+            const alreadyOnScene = allPrimaryUnits.some(u => u.category === neededBackup);
+
+            if (alreadyOnScene) {
+              showToast(`${neededBackup} already on scene — backup escalation averted!`, 'info');
+              resolveCallSuccess(call, allPrimaryUnits, true);
+            } else {
+              call._escalationTriggered = true;
+              triggerIncomingBackupCall(call, call.escalation, allPrimaryUnits);
+            }
+          } else if (!call._escalationTriggered) {
+            resolveCallSuccess(call, allPrimaryUnits, true);
+          }
+        }
+      }, 1000);
+    }
+
+    function startBackupSceneResolution(unit, backupObj, backupUnits) {
+      if (backupObj._sceneStarted) return;
+      backupObj._sceneStarted = true;
+
+      const sentCategories = backupUnits.map(u => u.category);
+      const missingBackup = backupObj.requiredCategories.filter(req => !sentCategories.includes(req));
+      const allUnits = [...backupObj.primaryUnits, ...backupUnits];
+
+      if (missingBackup.length > 0) {
+        sounds.playAlert();
+        showToast(`Wrong backup sent! Needed ${missingBackup.join(', ')} (-20 PTS).`, 'alert');
+        score = Math.max(0, score - 20);
+        updateScoreUI();
+        persistProgress();
+        removeOpenIncident(backupObj.callId);
+        resolveCallSuccess(backupObj.parentCall, allUnits, false);
+        return;
+      }
+
+      let elapsed = 0;
+      const isFireOrHazard = backupObj.requiredCategories.includes('Fire') || /fire|hazmat|chemical/i.test(backupObj.type);
+      const hasHeavyLadder = allUnits.some(u => getVehicleModelKey(u) === 'heavy_ladder_truck');
+      const duration = (isFireOrHazard && hasHeavyLadder) ? 4 : 8;
+      const resInterval = setInterval(() => {
+        elapsed++;
+        backupUnits.forEach(u => {
+          if (u.status === 'ON_SCENE') u.resolveProgress = Math.min(100, Math.round((elapsed / duration) * 100));
+        });
+        renderFleetGrid();
+
+        if (elapsed >= duration) {
+          clearInterval(resInterval);
+          backupObj.parentCall._backupFulfilled = true;
+          backupObj.parentCall._backupRequiredCount = backupObj.requiredCategories.length;
+          removeOpenIncident(backupObj.callId);
+          resolveCallSuccess(backupObj.parentCall, allUnits, true);
+        }
+      }, 1000);
+    }
+
+    function removeOpenIncident(callId) {
+      const idx = openIncidents.findIndex(i => i.callId === callId);
+      if (idx !== -1) openIncidents.splice(idx, 1);
+      if (selectedIncidentId === callId) {
+        const awaitingPin = openIncidents.find(i => !i.dispatched);
+        selectedIncidentId = awaitingPin ? awaitingPin.callId : (openIncidents.length > 0 ? openIncidents[0].callId : null);
+      }
+      updateScoreUI();
+      updateMapHUD(true);
+    }
+
+    function returnUnitsToBase(units) {
+      units.forEach(u => {
+        u.status = 'COOLDOWN';
+        setTimeout(() => {
+          u.status = 'AVAILABLE';
+          u.currentCanvas = { ...STATION_HQ_CANVAS };
+          u.routeCanvas = [];
+          u.resolveProgress = 0;
+          renderFleetGrid();
+          renderFormDispatchUnitsList();
+          updateMapHUD(true);
+        }, 5000);
+      });
+      renderFleetGrid();
+      updateMapHUD(true);
+    }
+
+    function executeDispatchFromForm() {
+      const ids = Array.from(document.querySelectorAll('.unit-form-checkbox:checked')).map(cb => cb.value);
+      executeDispatchUnits(ringingCall, ids);
+    }
+
+    function executeDispatchFromMap() {
+      const target = openIncidents.find(i => i.callId === selectedIncidentId) || openIncidents.find(i => !i.dispatched) || openIncidents[0];
+      const ids = Array.from(selectedMapUnitIds);
+      executeDispatchUnits(target, ids);
+    }
+
+    function resolveCallSuccess(call, units, fullSuccess = true) {
+      if (!call || call._resolved) return;
+      call._resolved = true;
+
+      removeOpenIncident(call.callId);
+      sounds.playSquelch();
+      resolvedCount++;
+
+      const basePayout = PRIORITY_BASE_PAYOUTS[call.severity] || 100;
+      let earned = 0;
+      const breakdownParts = [];
+
+      if (fullSuccess) {
+        const initialWin = call.initialWindow || 75;
+        const arrivalRem = Math.max(0, call.arrivalWindowRemaining ?? 0);
+        const speedBonus = Math.round(30 * Math.min(1, arrivalRem / initialWin));
+        const backupBonus = call._backupFulfilled ? 50 : 0;
+
+        const hasSwat = units.some(u => getVehicleModelKey(u) === 'swat_tactical_truck');
+        const isHighRiskPolice = (call.requiredCategories.includes('Police') || /robbery|barricade/i.test(call.type)) &&
+          (call.severity === 'Critical' || call.severity === 'High' || /robbery|barricade/i.test(call.type));
+        const swatBonus = (hasSwat && isHighRiskPolice) ? 50 : 0;
+
+        const necessaryCount = call.requiredCategories.length + (call._backupFulfilled ? (call._backupRequiredCount || 1) : 0);
+        const excessUnits = Math.max(0, units.length - necessaryCount);
+        const overDispatchDeduction = excessUnits * 10;
+
+        breakdownParts.push(`Base +${basePayout}`);
+        if (speedBonus > 0) breakdownParts.push(`Speed +${speedBonus}`);
+        if (backupBonus > 0) breakdownParts.push(`Backup +${backupBonus}`);
+        if (swatBonus > 0) breakdownParts.push(`SWAT +${swatBonus}`);
+        if (overDispatchDeduction > 0) breakdownParts.push(`Excess -${overDispatchDeduction} (${excessUnits} extra)`);
+
+        earned = Math.max(0, basePayout + speedBonus + backupBonus + swatBonus - overDispatchDeduction);
+      } else {
+        const partialBase = Math.round(basePayout * 0.4);
+        const excessUnits = Math.max(0, units.length - call.requiredCategories.length);
+        const overDispatchDeduction = excessUnits * 10;
+        breakdownParts.push(`Partial +${partialBase}`);
+        if (overDispatchDeduction > 0) breakdownParts.push(`Excess -${overDispatchDeduction}`);
+        earned = Math.max(0, partialBase - overDispatchDeduction);
+      }
+
+      const breakdownText = breakdownParts.join(' • ');
+      score += earned;
+      updateScoreUI();
+      renderShopUI();
+      persistProgress();
+
+      callLogs.unshift({
+        id: call.callId,
+        caller: call.callerName,
+        type: call.type,
+        units: units.map(u => u.name).join(', '),
+        outcome: fullSuccess ? `Resolved (${breakdownText})` : `Partial (${breakdownText})`,
+        points: `+${earned}`
+      });
+      renderCallLogs();
+      returnUnitsToBase(units);
+      showToast(`Call ${call.callId} resolved! ${breakdownText} = +${earned} PTS`, 'info');
+      secondsUntilNextCall = getNextCallIntervalSeconds();
+    }
+
+    // ==========================================
+    // 8. MAP HUD & FLEET RENDERERS
+    // ==========================================
+    function selectMapPin(callId) {
+      if (!callId) return;
+      selectedIncidentId = callId;
+      updateMapHUD(true);
+    }
+
+    function toggleMapUnitSelection(unitId, isChecked) {
+      if (isChecked) selectedMapUnitIds.add(unitId);
+      else selectedMapUnitIds.delete(unitId);
+    }
+
+    function refreshMapHUDLabelsInPlace() {
+      const dropdown = document.getElementById('mapPinDropdown');
+      if (dropdown) {
+        Array.from(dropdown.options).forEach(opt => {
+          const inc = openIncidents.find(i => i.callId === opt.value);
+          if (inc) {
+            opt.textContent = `${inc.callId} (${inc.severity} • ${inc.dispatched ? 'UNITS ASSIGNED' : formatTime(inc.deadlineRemaining)})`;
+          }
+        });
+      }
+
+      const target = openIncidents.find(i => i.callId === selectedIncidentId) || openIncidents.find(i => !i.dispatched) || openIncidents[0] || null;
+
+      fleet.forEach(v => {
+        const statusEl = document.getElementById(`map-unit-status-${v.id}`);
+        if (statusEl) {
+          if (v.status === 'AVAILABLE') {
+            statusEl.textContent = `ETA ${getUnitTransitSeconds(v, target)}s`;
+          } else if (v.status === 'EN_ROUTE') {
+            statusEl.textContent = `En Route (${v.timeRemaining}s)`;
+          } else if (v.status === 'ON_SCENE') {
+            statusEl.textContent = `ON_SCENE (${v.resolveProgress}%)`;
+          } else {
+            statusEl.textContent = v.status;
+          }
+        }
+      });
+    }
+
+    function updateMapHUD(rebuildDom = false) {
+      if (!rebuildDom) {
+        refreshMapHUDLabelsInPlace();
+        return;
+      }
+
+      const dropdown = document.getElementById('mapPinDropdown');
+      const typeEl = document.getElementById('mapBriefingType');
+      const locEl = document.getElementById('mapBriefingLocation');
+      const idEl = document.getElementById('mapBriefingId');
+      const sevEl = document.getElementById('mapBriefingSeverity');
+      const reqEl = document.getElementById('mapBriefingRequired');
+      const dlEl = document.getElementById('mapBriefingDeadline');
+      const listEl = document.getElementById('mapFleetSelectorList');
+      if (!typeEl || !listEl || !dropdown) return;
+
+      let target = openIncidents.find(i => i.callId === selectedIncidentId);
+      if (!target && openIncidents.length > 0) {
+        target = openIncidents.find(i => !i.dispatched) || openIncidents[0];
+        selectedIncidentId = target.callId;
+      }
+
+      if (openIncidents.length === 0) {
+        dropdown.innerHTML = `<option value="">-- No Active Pins --</option>`;
+      } else {
+        dropdown.innerHTML = openIncidents.map(inc => `
+          <option value="${inc.callId}" ${inc.callId === selectedIncidentId ? 'selected' : ''}>
+            ${inc.callId} (${inc.severity} • ${inc.dispatched ? 'UNITS ASSIGNED' : formatTime(inc.deadlineRemaining)})
+          </option>
+        `).join('');
+      }
+
+      if (target) {
+        idEl.textContent = target.isBackup ? `BACKUP: ${target.callId}` : target.callId;
+        if (sevEl) sevEl.textContent = `Priority: ${target.severity}`;
+        typeEl.textContent = target.type;
+        locEl.textContent = `Address: ${target.location}`;
+        reqEl.textContent = `Required: ${target.recommended}`;
+        if (dlEl) dlEl.textContent = target.dispatched ? 'Units Assigned' : `Window: ${formatTime(target.deadlineRemaining)}`;
+      } else {
+        idEl.textContent = 'No Active Incident Pin';
+        if (sevEl) sevEl.textContent = 'Priority: --';
+        typeEl.textContent = 'Awaiting Emergency Dispatch...';
+        locEl.textContent = 'Address: --';
+        reqEl.textContent = 'Required Units: --';
+        if (dlEl) dlEl.textContent = '--:--';
+      }
+
+      listEl.innerHTML = '';
+      fleet.forEach(v => {
+        const canDispatch = (v.status === 'AVAILABLE') && Boolean(target);
+        if (!canDispatch) selectedMapUnitIds.delete(v.id);
+        const isChecked = canDispatch && selectedMapUnitIds.has(v.id);
+
+        let etaText = 'Ready';
+        if (v.status === 'AVAILABLE') {
+          etaText = `ETA ${getUnitTransitSeconds(v, target)}s`;
+        } else if (v.status === 'EN_ROUTE') {
+          etaText = `En Route (${v.timeRemaining}s)`;
+        } else if (v.status === 'ON_SCENE') {
+          etaText = `ON_SCENE (${v.resolveProgress}%)`;
+        } else {
+          etaText = v.status;
+        }
+
+        const label = document.createElement('label');
+        label.className = `flex items-center justify-between p-2.5 min-h-[44px] rounded border text-xs ${
+          !canDispatch ? 'bg-slate-950/40 border-slate-900 opacity-50 cursor-not-allowed' : 'bg-slate-950 hover:bg-slate-800 border-slate-700 cursor-pointer'
+        }`;
+        label.innerHTML = `
+          <div class="flex items-center space-x-2.5">
+            <input type="checkbox" value="${v.id}" ${!canDispatch ? 'disabled' : ''} ${isChecked ? 'checked' : ''} onchange="toggleMapUnitSelection('${v.id}', this.checked)" class="unit-map-checkbox w-4 h-4 accent-emerald-500">
+            <div>
+              <span class="font-bold text-slate-200 block">${v.name}</span>
+              <span class="text-[10px] text-slate-400">${v.category} (${v.speed} mph)</span>
+            </div>
+          </div>
+          <span id="map-unit-status-${v.id}" class="font-mono text-[10px] px-2 py-0.5 rounded font-bold ${
+            v.status === 'AVAILABLE' ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-amber-950 text-amber-400 border border-amber-800'
+          }">${etaText}</span>
+        `;
+        listEl.appendChild(label);
+      });
+    }
+
+    function renderFleetGrid() {
+      const grid = document.getElementById('fleetGrid');
+      if (!grid) return;
+      grid.innerHTML = '';
+
+      fleet.forEach(v => {
+        const badgeColor = v.status === 'AVAILABLE' ? 'bg-emerald-950 text-emerald-400 border-emerald-800' :
+                           v.status === 'EN_ROUTE' ? 'bg-cyan-950 text-cyan-400 border-cyan-800' :
+                           v.status === 'ON_SCENE' ? 'bg-amber-950 text-amber-400 border-amber-800' :
+                           'bg-purple-950 text-purple-400 border-purple-800';
+
+        const gpsLocation = v.status === 'EN_ROUTE' ? `${v.timeRemaining}s ETA` :
+                            v.status === 'ON_SCENE' ? 'Incident Scene' :
+                            v.status === 'COOLDOWN' ? 'Returning to HQ' :
+                            'Station HQ';
+
+        grid.innerHTML += `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col justify-between space-y-3 shadow-lg">
+            <div class="space-y-1">
+              <div class="flex justify-between items-center">
+                <span class="text-[10px] font-mono text-slate-500">${v.id}</span>
+                <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold border ${badgeColor}">${v.status}</span>
+              </div>
+              <h4 class="font-bold text-sm text-slate-100">${v.name}</h4>
+              <span class="text-xs text-slate-400 block">${v.category} Division</span>
+            </div>
+            
+            ${v.status === 'ON_SCENE' ? `
+              <div class="space-y-1">
+                <div class="flex justify-between text-[10px] text-amber-300 font-mono">
+                  <span>Scene Clearance</span>
+                  <span>${v.resolveProgress}%</span>
+                </div>
+                <div class="w-full bg-slate-950 rounded-full h-1.5 border border-slate-800 overflow-hidden">
+                  <div class="bg-amber-400 h-full transition-all duration-500" style="width: ${v.resolveProgress}%"></div>
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="pt-2 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between font-mono">
+              <span>Speed: ${v.speed} mph</span>
+              <span>GPS: ${gpsLocation}</span>
+            </div>
+          </div>
+        `;
+      });
+      updateScoreUI();
+    }
+
+    function renderShopUI() {
+      const grid = document.getElementById('shopItemsGrid');
+      if (!grid) return;
+
+      const tierInfo = getThreatTierInfo();
+      const safeSlots = Number(maxGarageSlots) || 4;
+      const garageFull = fleet.length >= safeSlots;
+      const nextBayCost = getNextGarageSlotCost(safeSlots);
+      const atMaxBays = safeSlots >= SECTOR_1_MAX_BAYS;
+
+      const vehicleCardsHtml = SHOP_VEHICLE_CATALOG.map(item => {
+        const owned = getOwnedCountOfModel(item.key);
+        const currentPrice = getVehicleShopPrice(item);
+        const catColor = item.category === 'Police'
+          ? 'bg-blue-950 text-blue-400 border-blue-800'
+          : item.category === 'Fire'
+          ? 'bg-red-950 text-red-400 border-red-800'
+          : 'bg-emerald-950 text-emerald-400 border-emerald-800';
+        const canAfford = score >= currentPrice && !garageFull;
+
+        return `
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div class="space-y-1.5 flex-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-mono ${catColor} border px-2 py-0.5 rounded font-bold uppercase">${item.category}</span>
+                <span class="text-[10px] font-mono ${item.perkBadgeClass} border px-2 py-0.5 rounded font-bold">${item.perkLabel}</span>
+                <span class="text-[10px] font-mono bg-slate-950 text-slate-400 border border-slate-800 px-2 py-0.5 rounded">Owned: ${owned} • ${item.speed} mph</span>
+              </div>
+              <h4 class="text-sm font-bold text-slate-100">${item.name}</h4>
+              <p class="text-xs text-slate-400">${item.desc}</p>
+              <p class="text-[10px] font-mono text-slate-500">Base ${item.baseCost} × ${tierInfo.priceMultiplier}x (${tierInfo.label}) × ${(1 + 0.25 * owned).toFixed(2)}x fleet scaling</p>
+            </div>
+            <button onclick="buyUnit('${item.key}')" ${garageFull ? 'disabled' : ''} class="w-full sm:w-auto shrink-0 ${
+              garageFull
+                ? 'bg-slate-800 text-slate-500 border border-slate-700 cursor-not-allowed'
+                : canAfford
+                ? 'bg-amber-600 hover:bg-amber-500 text-white shadow-md shadow-amber-950/60'
+                : 'bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-700/50'
+            } font-bold px-3.5 py-2.5 min-h-[44px] rounded-lg text-xs font-mono transition active:scale-95 whitespace-nowrap">
+              ${garageFull ? 'GARAGE FULL' : `${currentPrice.toLocaleString()} PTS`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      const garageBtnLabel = atMaxBays
+        ? `SECTOR 1 MAX CAPACITY (${SECTOR_1_MAX_BAYS}/${SECTOR_1_MAX_BAYS})`
+        : `${nextBayCost.toLocaleString()} PTS (+1 Bay)`;
+
+      const garageCardHtml = `
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:col-span-2">
+          <div class="space-y-1 flex-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-mono bg-purple-950 text-purple-300 border border-purple-800 px-2 py-0.5 rounded font-bold">STATION UPGRADE</span>
+              <span class="text-[10px] font-mono bg-slate-950 text-slate-300 border border-slate-800 px-2 py-0.5 rounded">Current Capacity: ${safeSlots} / ${SECTOR_1_MAX_BAYS} Bays</span>
+            </div>
+            <h4 class="text-sm font-bold text-slate-100">Garage Bay Extension (+1 Bay)</h4>
+            <p class="text-xs text-slate-400">Progressive Sector 1 expansion (200 → 350 → 550 → 800 → 1,150 → 1,600 PTS), capped at 10 bays.</p>
+          </div>
+          <button onclick="buyGarageSlot()" ${atMaxBays ? 'disabled' : ''} class="w-full sm:w-auto shrink-0 ${
+            atMaxBays
+              ? 'bg-slate-800 text-slate-400 border border-slate-700 cursor-not-allowed'
+              : 'bg-purple-600 hover:bg-purple-500 text-white shadow-md shadow-purple-950/60'
+          } font-bold px-4 py-2.5 min-h-[44px] rounded-lg text-xs font-mono transition active:scale-95 whitespace-nowrap">
+            ${garageBtnLabel}
+          </button>
+        </div>
+      `;
+
+      grid.innerHTML = vehicleCardsHtml + garageCardHtml;
+    }
+
+    async function buyUnit(modelKey) {
+      const item = SHOP_VEHICLE_CATALOG.find(v => v.key === modelKey);
+      if (!item) return;
+
+      const safeSlots = Number(maxGarageSlots) || 4;
+      if (fleet.length >= safeSlots) {
+        showToast("Garage capacity full! Expand garage in shop first.", 'alert');
+        return;
+      }
+
+      const cost = getVehicleShopPrice(item);
+      if (score < cost) {
+        showToast(`Need ${cost} PTS to purchase ${item.name}!`, 'alert');
+        return;
+      }
+
+      score -= cost;
+      const newId = `${item.category.substring(0, 3).toUpperCase()}-${Math.floor(100 + Math.random() * 900)}`;
+      fleet.push({
+        id: newId,
+        name: item.name,
+        category: item.category,
+        status: 'AVAILABLE',
+        speed: item.speed,
+        currentCanvas: { ...STATION_HQ_CANVAS },
+        routeCanvas: [],
+        timeRemaining: 0,
+        resolveProgress: 0
+      });
+
+      renderFleetGrid();
+      renderFormDispatchUnitsList();
+      renderShopUI();
+      updateMapHUD(true);
+      await persistProgress();
+
+      if (supabaseClient && currentUser) {
+        try {
+          await supabaseClient.from('player_fleet').insert({
+            user_id: currentUser.id,
+            unit_code: newId,
+            name: item.name,
+            category: item.category,
+            speed: item.speed
+          });
+        } catch (e) {}
+      }
+      showToast(`Purchased ${item.name} for ${cost} PTS!`, 'info');
+    }
+
+    async function buyGarageSlot() {
+      const safeSlots = Number(maxGarageSlots) || 4;
+      if (safeSlots >= SECTOR_1_MAX_BAYS) {
+        showToast(`Sector 1 max capacity (${SECTOR_1_MAX_BAYS}/${SECTOR_1_MAX_BAYS}) reached!`, 'alert');
+        return;
+      }
+      const cost = getNextGarageSlotCost(safeSlots);
+      if (score < cost) {
+        showToast(`Need ${cost} PTS to expand garage!`, 'alert');
+        return;
+      }
+      score -= cost;
+      maxGarageSlots = safeSlots + 1;
+      updateScoreUI();
+      renderShopUI();
+      await persistProgress();
+      showToast(`Expanded station garage to ${maxGarageSlots} / ${SECTOR_1_MAX_BAYS} bays!`, 'info');
+    }
+
+    function renderCallLogs() {
+      const table = document.getElementById('callLogTable');
+      if (!table) return;
+      if (callLogs.length === 0) {
+        table.innerHTML = `
+          <tr>
+            <td colspan="6" class="p-4 text-center text-slate-500 italic">No calls logged in current shift. Start shift to answer calls.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      table.innerHTML = callLogs.map(log => `
+        <tr class="hover:bg-slate-800/50">
+          <td class="p-3 font-mono text-slate-400">${log.id}</td>
+          <td class="p-3 font-semibold text-slate-200">${log.caller}</td>
+          <td class="p-3 text-cyan-400">${log.type}</td>
+          <td class="p-3 text-slate-300">${log.units}</td>
+          <td class="p-3"><span class="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] px-2 py-0.5 rounded font-mono font-bold">${log.outcome}</span></td>
+          <td class="p-3 text-right font-mono font-bold text-amber-400">${log.points}</td>
+        </tr>
+      `).join('');
+    }
+
+    function formatTime(sec) {
+      if (isNaN(sec) || sec < 0) sec = 0;
+      return `${Math.floor(sec / 60).toString().padStart(2, '0')}:${Math.floor(sec % 60).toString().padStart(2, '0')}`;
+    }
+
+    // ==========================================
+    // 9. INTERACTIVE 8-STEP HANDS-ON TRAINING MODE
+    // ==========================================
+    const TUTORIAL_STEPS = [
+      {
+        title: '1. Start Your Dispatch Shift',
+        icon: 'fa-solid fa-play',
+        tab: 'activeCall',
+        highlightIds: ['shiftToggleBtn'],
+        spotlightLabel: 'Action required: Click "Start Shift" at the top right',
+        body: `
+          <p>Welcome to the <strong>CAD Emergency Dispatch Console</strong>! While you are in <strong>Training Mode</strong>, calls will <strong>never overlap</strong> and timers are paused so you can learn every tool at your own pace.</p>
+          <p>Click the green <strong class="text-emerald-400">Start Shift</strong> button at the top right to open the 911 trunk lines.</p>
+        `
+      },
+      {
+        title: '2. Answer the Incoming 911 Trunk',
+        icon: 'fa-solid fa-phone-volume',
+        tab: 'activeCall',
+        highlightIds: ['topCallBar', 'pickupCallBtn'],
+        spotlightLabel: 'Action required: Click "Pick Up Call" on the red top banner',
+        onEnter: () => {
+          if (isShiftActive && !ringingCall && openIncidents.length === 0) triggerTrainingCall();
+        },
+        body: `
+          <p>When a civilian dials 911, the red <strong>Incoming 911 Trunk</strong> slides down across the top of your console showing the Caller ID and Priority level.</p>
+          <p>Click <strong class="text-emerald-400">Pick Up Call</strong> to connect to the caller.</p>
+        `
+      },
+      {
+        title: '3. Question the Caller & Fill Intake',
+        icon: 'fa-solid fa-comments',
+        tab: 'activeCall',
+        highlightIds: ['dialogueTerminalCard', 'intakeFormCard'],
+        spotlightLabel: 'Action required: Click 2+ questions in the Caller & Radio Stream',
+        body: `
+          <p>Click the numbered questions in the <strong>Caller &amp; Radio Stream</strong> on the right. Each answer automatically fills out the <strong>Incident Intake Form</strong> on the left and reveals which divisions (<strong>Police</strong>, <strong>Fire</strong>, or <strong>EMS</strong>) are required.</p>
+        `
+      },
+      {
+        title: '4. Pin & Hold vs. Immediate Dispatch',
+        icon: 'fa-solid fa-map-pin',
+        tab: 'activeCall',
+        highlightIds: ['pinAndWaitBtn', 'formDispatchBtn'],
+        spotlightLabel: 'Action required: Click "Pin & Wait" to hold this incident on the map',
+        body: `
+          <p>You don't always have to dispatch immediately! If your units are busy on another emergency, click <strong class="text-amber-300">Pin &amp; Wait</strong> to close the phone line while keeping the emergency pinned on the <strong>Live Tactical Map</strong> until its priority countdown runs out.</p>
+        `
+      },
+      {
+        title: '5. Live Tactical Map & Dispatching',
+        icon: 'fa-solid fa-map-location-dot',
+        tab: 'liveMap',
+        highlightIds: ['mapDispatchHudCard', 'mapDispatchBtn'],
+        spotlightLabel: 'Action required: Check Police & EMS units, then click "Dispatch Selected From Map"',
+        body: `
+          <p>In the <strong>Live Tactical Map</strong>, select any active pin from the dropdown (or click it on the map), check the required units (for a <em>Vehicle Collision</em>, check both a <strong>Police</strong> cruiser and an <strong>EMS</strong> ambulance), and click <strong class="text-emerald-400">Dispatch Selected From Map</strong>.</p>
+        `
+      },
+      {
+        title: '6. Priority Windows & Urgent Backup',
+        icon: 'fa-solid fa-triangle-exclamation',
+        tab: 'liveMap',
+        highlightIds: ['mapIncidentBriefing', 'tab-vehicles'],
+        spotlightLabel: 'Review how Priority Windows and Backup Escalations work, then click Next',
+        body: `
+          <p>Different emergencies give you different response windows before expiring: <strong class="text-rose-400">Critical / High / Urgent Backup (30s)</strong>, <strong class="text-amber-300">Medium (75s)</strong>, and <strong class="text-emerald-400">Low (150s)</strong>.</p>
+          <p>Units drive along city roads (<em>En Route</em> &rarr; <em>On Scene</em> &rarr; <em>Cooldown</em>). Sometimes on-scene units radio in for <strong>Urgent Backup</strong> on the top bar!</p>
+        `
+      },
+      {
+        title: '7. Dispatch Shop & Garage Expansion',
+        icon: 'fa-solid fa-store',
+        tab: 'shop',
+        highlightIds: ['tab-shop', 'shopItemsGrid'],
+        spotlightLabel: 'Review upgrades in the Dispatch Shop, then click Next',
+        body: `
+          <p>Resolving calls awards <strong>Score Points</strong>. Spend them in the <strong>Dispatch Shop</strong> to buy specialized units (Police Interceptor, Heavy Ladder Truck, SWAT Tactical Truck) and <strong>+1 Garage Bay Extensions</strong> (Sector 1 cap: 10 bays) as Threat Tiers scale.</p>
+        `
+      },
+      {
+        title: '8. Ready for Live Dispatch Operations!',
+        icon: 'fa-solid fa-shield-halved',
+        tab: 'liveMap',
+        highlightIds: ['authStatusPill', 'tutorialReplayBtn'],
+        spotlightLabel: 'Click "Graduate to Live Shift" (or "Exit Training") whenever you are ready',
+        body: `
+          <p>You're ready! Progress saves automatically in <strong>Guest Mode</strong>, or you can click <strong>Sign In / Save</strong> at the top to sync your score and fleet to the cloud.</p>
+          <p>Click <strong class="text-emerald-400">Graduate to Live Shift</strong> below to begin live multi-call dispatch!</p>
+        `
+      }
+    ];
+
+    function toggleTutorialMinimize() {
+      isTutorialMinimized = !isTutorialMinimized;
+      const body = document.getElementById('tutorialCardBody');
+      const icon = document.getElementById('tutorialMinimizeIcon');
+      const label = document.getElementById('tutorialMinimizeLabel');
+      if (body) body.classList.toggle('hidden', isTutorialMinimized);
+      if (icon) icon.className = isTutorialMinimized ? 'fa-solid fa-plus' : 'fa-solid fa-minus';
+      if (label) label.textContent = isTutorialMinimized ? 'Expand' : 'Hide';
+    }
+
+    function clearTutorialHighlights() {
+      document.querySelectorAll('.tutorial-spotlight-ring').forEach(el => {
+        el.classList.remove('tutorial-spotlight-ring', 'ring-2', 'ring-cyan-400', 'ring-offset-2', 'ring-offset-slate-950', 'relative', 'z-30');
+      });
+    }
+
+    function applyTutorialHighlights(ids = []) {
+      clearTutorialHighlights();
+      let firstVisibleEl = null;
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.classList.add('tutorial-spotlight-ring', 'ring-2', 'ring-cyan-400', 'ring-offset-2', 'ring-offset-slate-950', 'relative', 'z-30');
+          if (!firstVisibleEl && el.offsetParent !== null) {
+            firstVisibleEl = el;
+          }
+        }
+      });
+
+      if (window.innerWidth < 768 && firstVisibleEl) {
+        setTimeout(() => {
+          firstVisibleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+      }
+    }
+
+    function enterTutorialMode(stepIndex = 0) {
+      isTutorialMode = true;
+      incomingCallQueue = [];
+      currentTutorialStep = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, stepIndex));
+      document.getElementById('tutorialModalOverlay')?.classList.remove('hidden');
+      renderTutorialStep();
+    }
+
+    function openTutorialModal(stepIndex = 0) {
+      enterTutorialMode(stepIndex);
+    }
+
+    function exitTutorialMode(markSeen = true) {
+      isTutorialMode = false;
+      document.getElementById('tutorialModalOverlay')?.classList.add('hidden');
+      clearTutorialHighlights();
+      if (markSeen) {
+        try {
+          localStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
+        } catch (e) {}
+      }
+      if (isShiftActive) {
+        secondsUntilNextCall = 5;
+        showToast('Training Mode exited — Live Dispatch Shift active!', 'info');
+      } else {
+        showToast('Training Mode exited — press "Start Shift" whenever ready.', 'info');
+      }
+    }
+
+    function advanceTutorialOnAction(actionName) {
+      if (!isTutorialMode) return;
+      if (actionName === 'START_SHIFT' && currentTutorialStep === 0) {
+        currentTutorialStep = 1;
+        renderTutorialStep();
+      } else if (actionName === 'PICKUP_CALL' && currentTutorialStep === 1) {
+        currentTutorialStep = 2;
+        renderTutorialStep();
+      } else if (actionName === 'ASK_QUESTIONS' && currentTutorialStep === 2) {
+        currentTutorialStep = 3;
+        renderTutorialStep();
+      } else if (actionName === 'PIN_AND_HOLD' && currentTutorialStep === 3) {
+        currentTutorialStep = 4;
+        renderTutorialStep();
+      } else if (actionName === 'DISPATCH_UNITS' && currentTutorialStep === 4) {
+        currentTutorialStep = 5;
+        renderTutorialStep();
+      }
+    }
+
+    function renderTutorialStep() {
+      const step = TUTORIAL_STEPS[currentTutorialStep];
+      if (!step) return;
+
+      if (step.tab) switchTab(step.tab);
+      if (typeof step.onEnter === 'function') step.onEnter();
+      applyTutorialHighlights(step.highlightIds);
+
+      document.getElementById('tutorialStepBadge').textContent = `Step ${currentTutorialStep + 1}/${TUTORIAL_STEPS.length}`;
+      document.getElementById('tutorialStepTitle').textContent = step.title;
+      document.getElementById('tutorialStepIconBox').innerHTML = `<i class="${step.icon}"></i>`;
+      document.getElementById('tutorialStepBody').innerHTML = step.body;
+      document.getElementById('tutorialSpotlightText').textContent = step.spotlightLabel;
+
+      const dotsContainer = document.getElementById('tutorialProgressDots');
+      if (dotsContainer) {
+        dotsContainer.innerHTML = TUTORIAL_STEPS.map((_, idx) => `
+          <button onclick="enterTutorialMode(${idx})" aria-label="Go to step ${idx + 1}" class="h-2 rounded-full transition-all ${
+            idx === currentTutorialStep ? 'w-5 bg-cyan-400' : 'w-2 bg-slate-700 hover:bg-slate-500'
+          }"></button>
+        `).join('');
+      }
+
+      const prevBtn = document.getElementById('tutorialPrevBtn');
+      const nextBtn = document.getElementById('tutorialNextBtn');
+      if (prevBtn) prevBtn.classList.toggle('hidden', currentTutorialStep === 0);
+      if (nextBtn) {
+        if (currentTutorialStep === TUTORIAL_STEPS.length - 1) {
+          nextBtn.innerHTML = `<i class="fa-solid fa-check mr-1"></i> <span class="hidden sm:inline">Graduate to Live Shift</span><span class="sm:hidden">Graduate</span>`;
+          nextBtn.className = 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-emerald-950 transition active:scale-95 whitespace-nowrap';
+        } else {
+          nextBtn.innerHTML = `Next <i class="fa-solid fa-arrow-right ml-1"></i>`;
+          nextBtn.className = 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-cyan-950 transition active:scale-95 whitespace-nowrap';
+        }
+      }
+    }
+
+    function nextTutorialStep() {
+      if (currentTutorialStep < TUTORIAL_STEPS.length - 1) {
+        currentTutorialStep++;
+        renderTutorialStep();
+      } else {
+        exitTutorialMode(true);
+      }
+    }
+
+    function prevTutorialStep() {
+      if (currentTutorialStep > 0) {
+        currentTutorialStep--;
+        renderTutorialStep();
+      }
+    }
+
+    // ==========================================
+    // 10. INITIALIZATION ON PAGE LOAD
+    // ==========================================
+    window.addEventListener('resize', resizeTacticalCanvases);
+
+    window.addEventListener('load', async () => {
+      document.getElementById('fullFallbackCanvas')?.addEventListener('click', handleMapCanvasClick);
+      loadGuestProgressFromLocalStorage();
+      renderFleetGrid();
+      renderShopUI();
+      updateScoreUI();
+      updateMapHUD(true);
+      startMasterDeadlineLoop();
+      requestAnimationFrame(canvasAnimationLoop);
+      await initSupabaseAuth();
+
+      // Auto-launch hands-on Training Mode on first visit
+      let tutorialSeen = false;
+      try {
+        tutorialSeen = localStorage.getItem(TUTORIAL_STORAGE_KEY) === 'true';
+      } catch (e) {}
+
+      if (!tutorialSeen) {
+        enterTutorialMode(0);
+      }
+    });
+  </script>
+</body>
+</html>
