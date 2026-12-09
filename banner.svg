@@ -1,0 +1,195 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 230" width="900" height="230">
+  <defs>
+    <!-- Deep Tactical Slate Background -->
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050b14" />
+      <stop offset="50%" stop-color="#0b172a" />
+      <stop offset="100%" stop-color="#06101e" />
+    </linearGradient>
+
+    <!-- Metallic White/Silver Gradient for the Bold "R" -->
+    <linearGradient id="rMetalTop" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="65%" stop-color="#e2e8f0" />
+      <stop offset="100%" stop-color="#94a3b8" />
+    </linearGradient>
+    <linearGradient id="rMetalShadow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#94a3b8" />
+      <stop offset="100%" stop-color="#cbd5e1" />
+    </linearGradient>
+
+    <!-- Glowing Cyan Shield & Pulse Gradients -->
+    <linearGradient id="shieldBorder" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="50%" stop-color="#06b6d4" />
+      <stop offset="100%" stop-color="#22d3ee" />
+    </linearGradient>
+
+    <linearGradient id="waveFlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0284c7" stop-opacity="0.2" />
+      <stop offset="35%" stop-color="#22d3ee" stop-opacity="1" />
+      <stop offset="50%" stop-color="#ffffff" stop-opacity="1" />
+      <stop offset="65%" stop-color="#22d3ee" stop-opacity="1" />
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0.2" />
+    </linearGradient>
+
+    <!-- Neon Cyan Glow Filter -->
+    <filter id="cyanGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="3.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <filter id="strongPulseGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="4.5" result="blur1" />
+      <feGaussianBlur stdDeviation="1.5" result="blur2" />
+      <feMerge>
+        <feMergeNode in="blur1" />
+        <feMergeNode in="blur2" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+
+    <!-- Background Radar Grid -->
+    <pattern id="grid" width="30" height="30" patternUnits="userSpaceOnUse">
+      <path d="M 30 0 L 0 0 0 30" fill="none" stroke="#1e293b" stroke-width="0.6" opacity="0.45" />
+    </pattern>
+
+    <!-- Clip Path for Logo Radar -->
+    <clipPath id="radarClip">
+      <circle cx="0" cy="0" r="46" />
+    </clipPath>
+  </defs>
+
+  <style>
+    @keyframes pulseSweep {
+      0% { stroke-dashoffset: 920; }
+      100% { stroke-dashoffset: 0; }
+    }
+    @keyframes radarSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    @keyframes beaconBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    @keyframes floatSparkle {
+      0%, 100% { opacity: 0.2; transform: translateY(0px); }
+      50% { opacity: 1; transform: translateY(-3px); }
+    }
+    .ecg-runner {
+      stroke-dasharray: 220 700;
+      animation: pulseSweep 3.2s linear infinite;
+    }
+    .logo-ecg-runner {
+      stroke-dasharray: 65 180;
+      animation: pulseSweep 2.4s linear infinite;
+    }
+    .radar-sweep {
+      animation: radarSpin 8s linear infinite;
+      transform-origin: 0px 0px;
+    }
+    .status-dot {
+      animation: beaconBlink 1.8s ease-in-out infinite;
+    }
+    .sparkle-1 { animation: floatSparkle 2.2s ease-in-out infinite; }
+    .sparkle-2 { animation: floatSparkle 2.8s ease-in-out 0.6s infinite; }
+    .sparkle-3 { animation: floatSparkle 2.5s ease-in-out 1.2s infinite; }
+  </style>
+
+  <!-- Main Banner Card -->
+  <rect width="900" height="230" rx="14" fill="url(#bgGrad)" />
+  <rect width="900" height="230" rx="14" fill="url(#grid)" />
+  <rect x="1.5" y="1.5" width="897" height="227" rx="13" fill="none" stroke="#1e3a5f" stroke-width="1.5" />
+
+  <!-- Top Telemetry Header Bar -->
+  <circle cx="32" cy="26" r="4.5" fill="#10b981" filter="url(#cyanGlow)" class="status-dot" />
+  <text x="45" y="30" fill="#94a3b8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" letter-spacing="2">SYSTEM ONLINE // DISPATCH CONSOLE</text>
+  <text x="868" y="30" text-anchor="end" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="11" letter-spacing="1.5">CREATED BY RON MATHEW</text>
+  <line x1="24" y1="44" x2="876" y2="44" stroke="#1e293b" stroke-width="1" />
+
+  <!-- ===================================================================== -->
+  <!-- CUSTOM LOGO EMBLEM (Matching Ron's R + Radar Shield + ECG Waveform)   -->
+  <!-- ===================================================================== -->
+  <g transform="translate(105, 118)">
+    <!-- Outer Glowing Cyan Shield -->
+    <path d="M -52,-44 Q 0,-60 52,-44 L 52,10 Q 52,44 0,60 Q -52,44 -52,10 Z"
+          fill="#0a1628" stroke="#22d3ee" stroke-width="2.5" filter="url(#cyanGlow)" />
+    <!-- Inner Silver/Slate Shield Rim -->
+    <path d="M -45,-38 Q 0,-52 45,-38 L 45,8 Q 45,38 0,52 Q -45,38 -45,8 Z"
+          fill="#0d1d33" stroke="#64748b" stroke-width="1.3" />
+
+    <!-- Circular Radar Reticle inside Shield -->
+    <g clip-path="url(#radarClip)">
+      <circle cx="0" cy="0" r="40" fill="none" stroke="#22d3ee" stroke-width="0.9" opacity="0.4" />
+      <circle cx="0" cy="0" r="28" fill="none" stroke="#22d3ee" stroke-width="0.9" opacity="0.4" />
+      <circle cx="0" cy="0" r="16" fill="none" stroke="#22d3ee" stroke-width="0.9" opacity="0.4" />
+      <!-- Radar Crosshairs & Spokes -->
+      <line x1="-45" y1="0" x2="45" y2="0" stroke="#22d3ee" stroke-width="0.8" opacity="0.35" />
+      <line x1="0" y1="-45" x2="0" y2="45" stroke="#22d3ee" stroke-width="0.8" opacity="0.35" />
+      <line x1="-32" y1="-32" x2="32" y2="32" stroke="#22d3ee" stroke-width="0.7" opacity="0.25" />
+      <line x1="-32" y1="32" x2="32" y2="-32" stroke="#22d3ee" stroke-width="0.7" opacity="0.25" />
+      <!-- Animated Radar Sweep Sector -->
+      <path d="M 0,0 L 0,-45 A 45,45 0 0,1 38,-24 Z" fill="#22d3ee" opacity="0.14" class="radar-sweep" />
+    </g>
+
+    <!-- Bold Italicized Block "R" (Upper & Lower Halves Split by ECG Line) -->
+    <!-- Dark Navy Outer Backing for Crisp Contrast -->
+    <path d="M -30,-30 L 14,-30 Q 32,-30 30,-12 Q 29,-4 22,0 L 32,30 L 12,30 L 4,6 L -12,6 L -15,30 L -33,30 L -23,-20 L -34,-26 Z"
+          fill="#07111e" stroke="#07111e" stroke-width="5" stroke-linejoin="round" />
+
+    <!-- Upper Half of Metallic "R" -->
+    <path d="M -29,-28 L 13,-28 Q 29,-28 27,-12 Q 26,-6 21,-3 L -8,-3 L -11,-14 L 8,-14 Q 13,-14 13,-10 Q 13,-7 8,-7 L -18,-7 L -20,-3 L -22,-3 L -19,-20 L -31,-25 Z"
+          fill="url(#rMetalTop)" />
+    <!-- Inner Bevel Shadow on Upper Bowl -->
+    <path d="M -11,-16 L 9,-16 Q 15,-16 14,-10 Q 14,-5 8,-5 L -16,-5 L -15,-9 L 7,-9 Q 10,-9 10,-11 Q 10,-13 7,-13 L -12,-13 Z"
+          fill="url(#rMetalShadow)" />
+
+    <!-- Lower Half of Metallic "R" -->
+    <path d="M -23,4 L 18,4 L 29,28 L 13,28 L 4,9 L -10,9 L -13,28 L -30,28 Z"
+          fill="url(#rMetalTop)" />
+    <!-- Bevel Highlight Edge on Lower Legs -->
+    <path d="M -26,28 L -21,6 L -18,6 L -23,28 Z M 15,28 L 6,9 L 9,9 L 18,28 Z"
+          fill="#cbd5e1" />
+
+    <!-- Piercing Cyan & White ECG Heartbeat Frequency Line Across the "R" -->
+    <polyline points="-64,0 -10,0 -4,-15 2,13 8,-5 13,0 32,0 39,-22 45,16 51,-10 56,5 60,0 74,0"
+              fill="none" stroke="#22d3ee" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" filter="url(#strongPulseGlow)" />
+    <polyline points="-64,0 -10,0 -4,-15 2,13 8,-5 13,0 32,0 39,-22 45,16 51,-10 56,5 60,0 74,0"
+              fill="none" stroke="#ffffff" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+    <!-- Animated Energy Pulse Traveling Through Logo Waveform -->
+    <polyline points="-64,0 -10,0 -4,-15 2,13 8,-5 13,0 32,0 39,-22 45,16 51,-10 56,5 60,0 74,0"
+              fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="logo-ecg-runner" filter="url(#strongPulseGlow)" />
+
+    <!-- Subtle Telemetry Sparkles on Right Side of Pulse -->
+    <circle cx="56" cy="-14" r="1.6" fill="#67e8f9" class="sparkle-1" filter="url(#cyanGlow)" />
+    <circle cx="64" cy="-7" r="1.2" fill="#ffffff" class="sparkle-2" />
+    <circle cx="58" cy="11" r="1.5" fill="#22d3ee" class="sparkle-3" filter="url(#cyanGlow)" />
+  </g>
+
+  <!-- ===================================================================== -->
+  <!-- TITLE, SECTOR 1 BADGE & SUBTITLE                                      -->
+  <!-- ===================================================================== -->
+  <text x="205" y="106" fill="#f8fafc" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="34" font-weight="800" letter-spacing="1.5">METRO 911 DISPATCH</text>
+
+  <!-- SECTOR 1 Pill -->
+  <rect x="618" y="81" width="98" height="28" rx="6" fill="#082f49" stroke="#22d3ee" stroke-width="1.3" filter="url(#cyanGlow)" />
+  <text x="667" y="99" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace" font-size="12" font-weight="700" letter-spacing="1.5">SECTOR 1</text>
+
+  <!-- Subtitle -->
+  <text x="207" y="136" fill="#94a3b8" font-family="'Segoe UI', Roboto, Helvetica, Arial, sans-serif" font-size="16" font-weight="500" letter-spacing="0.8">Emergency Response &amp; Fleet Control Simulator</text>
+
+  <!-- ===================================================================== -->
+  <!-- ANIMATED BOTTOM TELEMETRY / ECG FREQUENCY WAVEFORM                    -->
+  <!-- ===================================================================== -->
+  <!-- Base Dim Telemetry Line -->
+  <polyline points="24,192 310,192 325,192 335,174 346,208 358,166 370,204 380,186 390,192 540,192 550,180 558,202 567,172 576,198 584,192 876,192"
+            fill="none" stroke="#164e63" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+
+  <!-- Animated Glowing Frequency Pulse Sweeping Across -->
+  <polyline points="24,192 310,192 325,192 335,174 346,208 358,166 370,204 380,186 390,192 540,192 550,180 558,202 567,172 576,198 584,192 876,192"
+            fill="none" stroke="url(#waveFlow)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="ecg-runner" filter="url(#strongPulseGlow)" />
+</svg>
