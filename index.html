@@ -77,7 +77,15 @@
   </div>
 
   <!-- FIRST-TIME DISPATCHER INTERACTIVE HANDS-ON TRAINING COACH CARD -->
-  <div id="tutorialModalOverlay" class="hidden fixed bottom-16 inset-x-2 md:inset-x-auto md:bottom-4 md:right-4 z-50 w-auto md:max-w-md bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-xl shadow-2xl shadow-cyan-950/60 p-3 text-xs">
+  <div id="tutorialModalOverlay" class="hidden fixed bottom-16 left-2 right-2 md:bottom-6 md:left-6 md:right-auto z-50 md:w-full max-w-[calc(100vw-1rem)] md:max-w-md bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-xl shadow-2xl shadow-cyan-950/60 p-3 text-xs">
+    <div id="tutorialDragHandle" title="Drag to move" class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-slate-800/80 cursor-grab active:cursor-grabbing select-none touch-none">
+      <div class="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-400">
+        <span class="text-slate-400 text-xs leading-none tracking-tighter" aria-hidden="true">⋮⋮</span>
+        <span>Training Coach</span>
+      </div>
+      <span class="text-[10px] font-mono text-slate-500">Drag to move</span>
+    </div>
+
     <div class="flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0 flex-1">
         <div id="tutorialStepIconBox" class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/60 flex items-center justify-center text-cyan-300 text-xs shrink-0">
@@ -93,7 +101,7 @@
 
       <button id="tutorialMinimizeBtn" onclick="toggleTutorialMinimize()" aria-label="Minimize or Expand Training Coach" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-2.5 py-1.5 rounded-full text-xs font-mono font-bold whitespace-nowrap shrink-0 flex items-center gap-1 transition active:scale-95">
         <i id="tutorialMinimizeIcon" class="fa-solid fa-minus"></i>
-        <span id="tutorialMinimizeLabel" class="text-[11px]">Hide</span>
+        <span id="tutorialMinimizeLabel" class="text-[11px]">Minimize</span>
       </button>
     </div>
 
@@ -224,7 +232,7 @@
   </div>
 
   <!-- MAIN WORKSPACE CONTAINER -->
-  <main class="max-w-7xl mx-auto w-full flex-1 min-h-0 p-3 sm:p-4 pb-24 md:pb-4 flex flex-col">
+  <main class="max-w-7xl mx-auto w-full flex-1 min-h-0 p-3 sm:p-4 pb-20 md:pb-4 flex flex-col">
 
     <div id="toastContainer" class="fixed top-20 inset-x-2 sm:inset-x-auto sm:right-4 z-[60] flex flex-col space-y-2 pointer-events-none sm:max-w-sm"></div>
 
@@ -560,29 +568,29 @@
     911 Emergency Dispatch Simulator • Created &amp; Developed by Ron Mathew
   </footer>
 
-  <!-- FIXED MOBILE BOTTOM THUMB NAVIGATION BAR (< 768px) -->
-  <nav id="mobileBottomNav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900/95 backdrop-blur border-t border-slate-800">
-    <div class="grid grid-cols-5">
-      <button onclick="switchTab('activeCall')" id="mobile-tab-activeCall" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-cyan-400 bg-cyan-950/40 border-t-2 border-cyan-400 relative transition">
+  <!-- FIXED MOBILE BOTTOM-LEFT THUMB NAVIGATION DOCK (< 768px, clears Netlify bottom-right badge) -->
+  <nav id="mobileBottomNav" class="md:hidden fixed bottom-2 left-2 right-[156px] z-40 bg-slate-900/95 backdrop-blur border border-slate-700/80 rounded-xl shadow-lg">
+    <div class="flex items-center justify-between gap-0.5 px-1.5 py-1 overflow-x-auto">
+      <button onclick="switchTab('activeCall')" id="mobile-tab-activeCall" class="mobile-nav-tab min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-lg gap-0.5 px-1 text-[10px] leading-tight whitespace-nowrap font-semibold text-cyan-400 bg-cyan-950/40 border-t-2 border-cyan-400 relative transition">
         <i class="fa-solid fa-headset text-sm"></i>
         <span>Active Call</span>
-        <span id="mobileCallBadge" class="hidden absolute top-1 right-2 bg-rose-600 text-white text-[9px] px-1 rounded-full font-bold">1</span>
+        <span id="mobileCallBadge" class="hidden absolute top-0.5 right-0.5 bg-rose-600 text-white text-[9px] px-1 rounded-full font-bold">1</span>
       </button>
-      <button onclick="switchTab('liveMap')" id="mobile-tab-liveMap" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 relative transition">
+      <button onclick="switchTab('liveMap')" id="mobile-tab-liveMap" class="mobile-nav-tab min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-lg gap-0.5 px-1 text-[10px] leading-tight whitespace-nowrap font-semibold text-slate-400 relative transition">
         <i class="fa-solid fa-map-location-dot text-sm"></i>
         <span>Map</span>
-        <span id="mobileMapPinBadge" class="hidden absolute top-1 right-3 bg-rose-600 text-white text-[9px] px-1 rounded-full font-bold">0</span>
+        <span id="mobileMapPinBadge" class="hidden absolute top-0.5 right-0.5 bg-rose-600 text-white text-[9px] px-1 rounded-full font-bold">0</span>
       </button>
-      <button onclick="switchTab('vehicles')" id="mobile-tab-vehicles" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 relative transition">
+      <button onclick="switchTab('vehicles')" id="mobile-tab-vehicles" class="mobile-nav-tab min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-lg gap-0.5 px-1 text-[10px] leading-tight whitespace-nowrap font-semibold text-slate-400 relative transition">
         <i class="fa-solid fa-truck-medical text-sm"></i>
         <span>Fleet</span>
-        <span id="mobileFleetCountBadge" class="bg-slate-800 text-slate-300 text-[9px] px-1 rounded-full font-mono absolute top-1 right-2">4</span>
+        <span id="mobileFleetCountBadge" class="bg-slate-800 text-slate-300 text-[9px] px-1 rounded-full font-mono absolute top-0.5 right-0.5">4</span>
       </button>
-      <button onclick="switchTab('shop')" id="mobile-tab-shop" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 transition">
+      <button onclick="switchTab('shop')" id="mobile-tab-shop" class="mobile-nav-tab min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-lg gap-0.5 px-1 text-[10px] leading-tight whitespace-nowrap font-semibold text-slate-400 transition">
         <i class="fa-solid fa-cart-shopping text-sm"></i>
         <span>Shop</span>
       </button>
-      <button onclick="switchTab('callLog')" id="mobile-tab-callLog" class="mobile-nav-tab min-h-[52px] flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold text-slate-400 transition">
+      <button onclick="switchTab('callLog')" id="mobile-tab-callLog" class="mobile-nav-tab min-h-[44px] flex-1 flex flex-col items-center justify-center rounded-lg gap-0.5 px-1 text-[10px] leading-tight whitespace-nowrap font-semibold text-slate-400 transition">
         <i class="fa-solid fa-clipboard-list text-sm"></i>
         <span>More / Log</span>
       </button>
@@ -3028,6 +3036,96 @@
       }
     ];
 
+    let isDraggingTutorialHud = false;
+    let tutorialDragOffsetX = 0;
+    let tutorialDragOffsetY = 0;
+    let tutorialHasCustomPos = false;
+
+    function clampTutorialPosition(left, top) {
+      const overlay = document.getElementById('tutorialModalOverlay');
+      if (!overlay) return { left, top };
+      const margin = 8;
+      const rect = overlay.getBoundingClientRect();
+      const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+      const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
+      return {
+        left: Math.min(Math.max(margin, left), maxLeft),
+        top: Math.min(Math.max(margin, top), maxTop)
+      };
+    }
+
+    function clampTutorialHudPosition() {
+      if (!tutorialHasCustomPos) return;
+      const overlay = document.getElementById('tutorialModalOverlay');
+      if (!overlay || overlay.classList.contains('hidden')) return;
+      const rect = overlay.getBoundingClientRect();
+      const currentLeft = parseFloat(overlay.style.left);
+      const currentTop = parseFloat(overlay.style.top);
+      const clamped = clampTutorialPosition(
+        Number.isFinite(currentLeft) ? currentLeft : rect.left,
+        Number.isFinite(currentTop) ? currentTop : rect.top
+      );
+      overlay.style.left = `${clamped.left}px`;
+      overlay.style.top = `${clamped.top}px`;
+    }
+
+    function initTutorialHudDrag() {
+      const overlay = document.getElementById('tutorialModalOverlay');
+      const handle = document.getElementById('tutorialDragHandle');
+      if (!overlay || !handle || handle.dataset.dragInit === 'true') return;
+      handle.dataset.dragInit = 'true';
+
+      const startDrag = (e) => {
+        if (e.target.closest('button, a, input, select, textarea')) return;
+        if (e.type === 'mousedown' && e.button !== 0) return;
+
+        const point = e.touches ? e.touches[0] : e;
+        if (!point) return;
+
+        const rect = overlay.getBoundingClientRect();
+        overlay.style.width = `${rect.width}px`;
+        overlay.style.bottom = 'auto';
+        overlay.style.right = 'auto';
+        overlay.style.left = `${rect.left}px`;
+        overlay.style.top = `${rect.top}px`;
+
+        tutorialDragOffsetX = point.clientX - rect.left;
+        tutorialDragOffsetY = point.clientY - rect.top;
+        isDraggingTutorialHud = true;
+        tutorialHasCustomPos = true;
+
+        if (e.type === 'mousedown') {
+          e.preventDefault();
+        }
+      };
+
+      const onMove = (e) => {
+        if (!isDraggingTutorialHud) return;
+        if (e.cancelable) e.preventDefault();
+        const point = e.touches ? e.touches[0] : e;
+        if (!point) return;
+
+        const clamped = clampTutorialPosition(
+          point.clientX - tutorialDragOffsetX,
+          point.clientY - tutorialDragOffsetY
+        );
+        overlay.style.left = `${clamped.left}px`;
+        overlay.style.top = `${clamped.top}px`;
+      };
+
+      const endDrag = () => {
+        isDraggingTutorialHud = false;
+      };
+
+      handle.addEventListener('mousedown', startDrag);
+      handle.addEventListener('touchstart', startDrag, { passive: true });
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('touchmove', onMove, { passive: false });
+      document.addEventListener('mouseup', endDrag);
+      document.addEventListener('touchend', endDrag);
+      document.addEventListener('touchcancel', endDrag);
+    }
+
     function toggleTutorialMinimize() {
       isTutorialMinimized = !isTutorialMinimized;
       const body = document.getElementById('tutorialCardBody');
@@ -3035,7 +3133,8 @@
       const label = document.getElementById('tutorialMinimizeLabel');
       if (body) body.classList.toggle('hidden', isTutorialMinimized);
       if (icon) icon.className = isTutorialMinimized ? 'fa-solid fa-plus' : 'fa-solid fa-minus';
-      if (label) label.textContent = isTutorialMinimized ? 'Expand' : 'Hide';
+      if (label) label.textContent = isTutorialMinimized ? 'Expand' : 'Minimize';
+      clampTutorialHudPosition();
     }
 
     function clearTutorialHighlights() {
@@ -3069,6 +3168,7 @@
       incomingCallQueue = [];
       currentTutorialStep = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, stepIndex));
       document.getElementById('tutorialModalOverlay')?.classList.remove('hidden');
+      initTutorialHudDrag();
       renderTutorialStep();
     }
 
@@ -3148,6 +3248,7 @@
           nextBtn.className = 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-cyan-950 transition active:scale-95 whitespace-nowrap';
         }
       }
+      clampTutorialHudPosition();
     }
 
     function nextTutorialStep() {
@@ -3169,10 +3270,14 @@
     // ==========================================
     // 10. INITIALIZATION ON PAGE LOAD
     // ==========================================
-    window.addEventListener('resize', resizeTacticalCanvases);
+    window.addEventListener('resize', () => {
+      resizeTacticalCanvases();
+      clampTutorialHudPosition();
+    });
 
     window.addEventListener('load', async () => {
       document.getElementById('fullFallbackCanvas')?.addEventListener('click', handleMapCanvasClick);
+      initTutorialHudDrag();
       loadGuestProgressFromLocalStorage();
       renderFleetGrid();
       renderShopUI();
