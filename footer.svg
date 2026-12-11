@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 68" width="900" height="68" fill="none">
+  <defs>
+    <linearGradient id="ft-bg" x1="0" y1="0" x2="900" y2="68" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050b14" />
+      <stop offset="50%" stop-color="#0b172a" />
+      <stop offset="100%" stop-color="#050b14" />
+    </linearGradient>
+    <filter id="ft-glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.2" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <clipPath id="ft-frame-clip">
+      <rect x="1" y="1" width="898" height="66" rx="10" />
+    </clipPath>
+  </defs>
+
+  <!-- Outer Container -->
+  <rect x="1" y="1" width="898" height="66" rx="10" fill="url(#ft-bg)" stroke="#1e293b" stroke-width="1.5" />
+
+  <g clip-path="url(#ft-frame-clip)">
+    <!-- TOP BORDER: GLOWING ECG / RADIO LINE WITH PULSE DOT -->
+    <path id="ft-ecg-path" d="M 12 11 L 415 11 L 423 11 L 429 4 L 436 18 L 443 3 L 450 15 L 456 11 L 888 11" stroke="#1e293b" stroke-width="1.5" fill="none" />
+    <path d="M 12 11 L 415 11 L 423 11 L 429 4 L 436 18 L 443 3 L 450 15 L 456 11 L 888 11" stroke="#38bdf8" stroke-width="1.2" opacity="0.55" fill="none" />
+
+    <!-- Gliding Cyan Pulse Dot -->
+    <circle r="3" fill="#38bdf8" filter="url(#ft-glow)">
+      <animateMotion path="M 12 11 L 415 11 L 423 11 L 429 4 L 436 18 L 443 3 L 450 15 L 456 11 L 888 11" dur="4.2s" repeatCount="indefinite" />
+    </circle>
+
+    <!-- CENTER COPYRIGHT TEXT -->
+    <text x="450" y="34" text-anchor="middle" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#cbd5e1" letter-spacing="0.5">
+      Created &amp; Developed by <tspan fill="#38bdf8" font-weight="700">Ron Mathew</tspan>  •  <tspan fill="#94a3b8">All Rights Reserved</tspan>
+    </text>
+
+    <!-- BOTTOM ROAD STRIP -->
+    <rect x="0" y="45" width="900" height="23" fill="#070e1b" />
+    <line x1="0" y1="45" x2="900" y2="45" stroke="#1e293b" stroke-width="1" />
+    <line x1="0" y1="57" x2="900" y2="57" stroke="#334155" stroke-width="1.3" stroke-dasharray="14 12">
+      <animate attributeName="stroke-dashoffset" values="0; 52" dur="1.6s" repeatCount="indefinite" />
+    </line>
+
+    <!-- ANIMATED MINI PATROL CAR DRIVING ACROSS BOTTOM ROAD (x=-60 to x=960) -->
+    <g>
+      <animateTransform attributeName="transform" type="translate" from="-60 44" to="960 44" dur="6.8s" repeatCount="indefinite" />
+      <!-- Headlight Cone -->
+      <polygon points="48,10 74,4 74,17 48,14" fill="#bae6fd" opacity="0.2" />
+      <!-- Cruiser Body -->
+      <path d="M 2 9 L 10 7 L 17 2 L 34 2 L 40 7 L 48 9 L 48 16 L 2 16 Z" fill="#0f172a" stroke="#38bdf8" stroke-width="1" />
+      <!-- White Door -->
+      <rect x="16" y="8" width="16" height="7" rx="1" fill="#e2e8f0" />
+      <!-- Windshield / Windows -->
+      <polygon points="18,3.5 24,3.5 24,7.5 13,7.5" fill="#38bdf8" opacity="0.5" />
+      <polygon points="26,3.5 33,3.5 38,7.5 26,7.5" fill="#38bdf8" opacity="0.5" />
+      <!-- Flashing Alternating Red / Blue Roof Lights -->
+      <rect x="21" y="0" width="4.5" height="2.4" rx="0.8" fill="#ef4444">
+        <animate attributeName="opacity" values="1; 0.15; 1" dur="0.4s" repeatCount="indefinite" />
+      </rect>
+      <rect x="25.5" y="0" width="4.5" height="2.4" rx="0.8" fill="#38bdf8">
+        <animate attributeName="opacity" values="0.15; 1; 0.15" dur="0.4s" repeatCount="indefinite" />
+      </rect>
+      <!-- Wheels -->
+      <circle cx="12" cy="16" r="3.6" fill="#020617" stroke="#94a3b8" stroke-width="1" />
+      <circle cx="38" cy="16" r="3.6" fill="#020617" stroke="#94a3b8" stroke-width="1" />
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,224 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 92" width="900" height="92" fill="none">
+  <defs>
+    <linearGradient id="tb-bg" x1="0" y1="0" x2="900" y2="92" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050b14" />
+      <stop offset="50%" stop-color="#0b172a" />
+      <stop offset="100%" stop-color="#050b14" />
+    </linearGradient>
+    <linearGradient id="tb-chip" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0f1d32" />
+      <stop offset="100%" stop-color="#07101e" />
+    </linearGradient>
+    <filter id="tb-glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="2.5" result="blur" />
+      <feMerge>
+        <feMergeNode in="blur" />
+        <feMergeNode in="SourceGraphic" />
+      </feMerge>
+    </filter>
+    <clipPath id="tb-frame-clip">
+      <rect x="1" y="1" width="898" height="90" rx="10" />
+    </clipPath>
+  </defs>
+
+  <!-- Base Console Panel -->
+  <rect x="1" y="1" width="898" height="90" rx="10" fill="url(#tb-bg)" stroke="#1e293b" stroke-width="1.5" />
+
+  <!-- Background Grid & Corner Brackets -->
+  <g clip-path="url(#tb-frame-clip)">
+    <g stroke="#1e293b" stroke-width="0.6" opacity="0.45">
+      <line x1="60" y1="0" x2="60" y2="92" />
+      <line x1="120" y1="0" x2="120" y2="92" />
+      <line x1="180" y1="0" x2="180" y2="92" />
+      <line x1="240" y1="0" x2="240" y2="92" />
+      <line x1="300" y1="0" x2="300" y2="92" />
+      <line x1="360" y1="0" x2="360" y2="92" />
+      <line x1="420" y1="0" x2="420" y2="92" />
+      <line x1="480" y1="0" x2="480" y2="92" />
+      <line x1="540" y1="0" x2="540" y2="92" />
+      <line x1="600" y1="0" x2="600" y2="92" />
+      <line x1="660" y1="0" x2="660" y2="92" />
+      <line x1="720" y1="0" x2="720" y2="92" />
+      <line x1="780" y1="0" x2="780" y2="92" />
+      <line x1="840" y1="0" x2="840" y2="92" />
+      <line x1="0" y1="23" x2="900" y2="23" />
+      <line x1="0" y1="46" x2="900" y2="46" />
+      <line x1="0" y1="69" x2="900" y2="69" />
+    </g>
+
+    <!-- Corner Tactical Accents -->
+    <path d="M 8 18 L 8 8 L 18 8" stroke="#38bdf8" stroke-width="1.5" opacity="0.7" />
+    <path d="M 882 8 L 892 8 L 892 18" stroke="#38bdf8" stroke-width="1.5" opacity="0.7" />
+    <path d="M 8 74 L 8 84 L 18 84" stroke="#38bdf8" stroke-width="1.5" opacity="0.7" />
+    <path d="M 882 84 L 892 84 L 892 74" stroke="#38bdf8" stroke-width="1.5" opacity="0.7" />
+
+    <!-- Top Strip Micro Label -->
+    <text x="20" y="16" font-family="'Consolas', 'Courier New', monospace" font-size="8" font-weight="700" fill="#64748b" letter-spacing="1.6">SYS.BUS // TELEMETRY STACK</text>
+    <text x="880" y="16" text-anchor="end" font-family="'Consolas', 'Courier New', monospace" font-size="8" font-weight="700" fill="#38bdf8" opacity="0.75" letter-spacing="1.2">5 MODULES ACTIVE</text>
+
+    <!-- Connecting Circuit Traces (Under Chips) -->
+    <g stroke="#1e293b" stroke-width="2" stroke-linecap="round">
+      <line x1="8" y1="50" x2="892" y2="50" />
+      <path d="M 128 42 L 138 42 L 143 50 L 154 50" />
+      <path d="M 282 58 L 292 58 L 297 50 L 308 50" />
+      <path d="M 428 42 L 438 42 L 443 50 L 454 50" />
+      <path d="M 588 58 L 598 58 L 603 50 L 614 50" />
+      <path d="M 730 42 L 740 42 L 745 50 L 754 50" />
+    </g>
+
+    <!-- Animated Glowing Cyan Data Packets Zipping Left to Right -->
+    <g filter="url(#tb-glow)">
+      <circle cx="0" cy="50" r="2.5" fill="#38bdf8">
+        <animate attributeName="cx" values="6; 894" dur="3.4s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0; 1; 1; 0" keyTimes="0; 0.05; 0.95; 1" dur="3.4s" repeatCount="indefinite" />
+      </circle>
+      <circle cx="0" cy="50" r="2.5" fill="#38bdf8">
+        <animate attributeName="cx" values="6; 894" dur="3.4s" begin="1.15s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0; 1; 1; 0" keyTimes="0; 0.05; 0.95; 1" dur="3.4s" begin="1.15s" repeatCount="indefinite" />
+      </circle>
+      <circle cx="0" cy="50" r="2.5" fill="#38bdf8">
+        <animate attributeName="cx" values="6; 894" dur="3.4s" begin="2.3s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0; 1; 1; 0" keyTimes="0; 0.05; 0.95; 1" dur="3.4s" begin="2.3s" repeatCount="indefinite" />
+      </circle>
+    </g>
+
+    <!-- Trace Solder Nodes -->
+    <g fill="#0b172a" stroke="#38bdf8" stroke-width="1.2">
+      <circle cx="136" cy="50" r="2" />
+      <circle cx="147" cy="50" r="2" />
+      <circle cx="290" cy="50" r="2" />
+      <circle cx="301" cy="50" r="2" />
+      <circle cx="436" cy="50" r="2" />
+      <circle cx="447" cy="50" r="2" />
+      <circle cx="596" cy="50" r="2" />
+      <circle cx="607" cy="50" r="2" />
+      <circle cx="738" cy="50" r="2" />
+      <circle cx="748" cy="50" r="2" />
+    </g>
+
+    <!-- CHIP 1: HTML5 (#e34f26) -->
+    <g transform="translate(18, 25)">
+      <rect x="0" y="0" width="114" height="50" rx="7" fill="url(#tb-chip)" stroke="#e34f26" stroke-opacity="0.55" stroke-width="1.2" />
+      <rect x="0" y="9" width="3" height="32" rx="1.5" fill="#e34f26" />
+      <!-- Code Bracket Icon </ > -->
+      <g stroke="#e34f26" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <polyline points="19,19 13,25 19,31" />
+        <line x1="25" y1="17" x2="21" y2="33" />
+        <polyline points="27,19 33,25 27,31" />
+      </g>
+      <!-- Pulsing Orange Status Dot -->
+      <circle cx="102" cy="11" r="2.5" fill="#e34f26">
+        <animate attributeName="opacity" values="1; 0.3; 1" dur="1.4s" repeatCount="indefinite" />
+      </circle>
+      <circle cx="102" cy="11" r="2.5" stroke="#e34f26" stroke-width="1" fill="none">
+        <animate attributeName="r" values="2.5; 6.5" dur="1.4s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0.8; 0" dur="1.4s" repeatCount="indefinite" />
+      </circle>
+      <text x="41" y="25" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="11.5" font-weight="800" fill="#f8fafc" letter-spacing="0.4">HTML5</text>
+      <text x="41" y="38" font-family="'Consolas', 'Courier New', monospace" font-size="7.5" fill="#94a3b8" letter-spacing="0.6">CORE MARKUP</text>
+    </g>
+
+    <!-- CHIP 2: TAILWIND CSS (#38bdf8) -->
+    <g transform="translate(152, 25)">
+      <rect x="0" y="0" width="134" height="50" rx="7" fill="url(#tb-chip)" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="1.2" />
+      <rect x="0" y="9" width="3" height="32" rx="1.5" fill="#38bdf8" />
+      <!-- Wind-wave Icon with Horizontal Drift -->
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="-2 0; 2.5 0; -2 0" dur="2.6s" repeatCount="indefinite" />
+        <path d="M 13 21 C 15.5 16 20 16 22 20 C 23.5 23 26.5 23 28.5 19" stroke="#38bdf8" stroke-width="2.1" stroke-linecap="round" fill="none" />
+        <path d="M 11 29 C 13.5 24 18 24 20 28 C 21.5 31 24.5 31 26.5 27" stroke="#7dd3fc" stroke-width="2.1" stroke-linecap="round" fill="none" />
+      </g>
+      <text x="36" y="25" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="10.5" font-weight="800" fill="#f8fafc" letter-spacing="0.3">TAILWIND CSS</text>
+      <text x="36" y="38" font-family="'Consolas', 'Courier New', monospace" font-size="7.5" fill="#94a3b8" letter-spacing="0.6">CONSOLE UI</text>
+    </g>
+
+    <!-- CHIP 3: JAVASCRIPT (#f7df1e) -->
+    <g transform="translate(306, 25)">
+      <rect x="0" y="0" width="126" height="50" rx="7" fill="url(#tb-chip)" stroke="#f7df1e" stroke-opacity="0.55" stroke-width="1.2" />
+      <rect x="0" y="9" width="3" height="32" rx="1.5" fill="#f7df1e" />
+      <!-- Rotating Gear Cog -->
+      <g transform="translate(22, 25)">
+        <g>
+          <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="5s" repeatCount="indefinite" />
+          <circle cx="0" cy="0" r="6.2" stroke="#f7df1e" stroke-width="2" fill="none" />
+          <g stroke="#f7df1e" stroke-width="2.2" stroke-linecap="round">
+            <line x1="0" y1="-9.2" x2="0" y2="-6.5" />
+            <line x1="0" y1="6.5" x2="0" y2="9.2" />
+            <line x1="-9.2" y1="0" x2="-6.5" y2="0" />
+            <line x1="6.5" y1="0" x2="9.2" y2="0" />
+            <line x1="-6.5" y1="-6.5" x2="-4.6" y2="-4.6" />
+            <line x1="4.6" y1="4.6" x2="6.5" y2="6.5" />
+            <line x1="-6.5" y1="6.5" x2="-4.6" y2="4.6" />
+            <line x1="4.6" y1="-4.6" x2="6.5" y2="-6.5" />
+          </g>
+        </g>
+        <!-- Tiny Center Lightning Spark -->
+        <polygon points="1,-4 -3,1 0,1 -1,4 3,-1 0,-1" fill="#fde047" />
+      </g>
+      <text x="38" y="25" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="11" font-weight="800" fill="#f8fafc" letter-spacing="0.3">JAVASCRIPT</text>
+      <text x="38" y="38" font-family="'Consolas', 'Courier New', monospace" font-size="7.5" fill="#94a3b8" letter-spacing="0.6">LOGIC ENGINE</text>
+    </g>
+
+    <!-- CHIP 4: WEB AUDIO API (#a855f7) -->
+    <g transform="translate(452, 25)">
+      <rect x="0" y="0" width="140" height="50" rx="7" fill="url(#tb-chip)" stroke="#a855f7" stroke-opacity="0.55" stroke-width="1.2" />
+      <rect x="0" y="9" width="3" height="32" rx="1.5" fill="#a855f7" />
+      <!-- 4 Bouncing Equalizer Bars -->
+      <g fill="#a855f7">
+        <rect x="12" y="21" width="3.2" height="14" rx="1.5">
+          <animate attributeName="height" values="6; 18; 9; 16; 6" dur="0.72s" repeatCount="indefinite" />
+          <animate attributeName="y" values="29; 17; 26; 19; 29" dur="0.72s" repeatCount="indefinite" />
+        </rect>
+        <rect x="17.5" y="16" width="3.2" height="19" rx="1.5" fill="#c084fc">
+          <animate attributeName="height" values="17; 7; 20; 10; 17" dur="0.92s" repeatCount="indefinite" />
+          <animate attributeName="y" values="18; 28; 15; 25; 18" dur="0.92s" repeatCount="indefinite" />
+        </rect>
+        <rect x="23" y="23" width="3.2" height="12" rx="1.5">
+          <animate attributeName="height" values="8; 19; 6; 15; 8" dur="0.58s" repeatCount="indefinite" />
+          <animate attributeName="y" values="27; 16; 29; 20; 27" dur="0.58s" repeatCount="indefinite" />
+        </rect>
+        <rect x="28.5" y="19" width="3.2" height="16" rx="1.5" fill="#c084fc">
+          <animate attributeName="height" values="14; 6; 17; 8; 14" dur="0.82s" repeatCount="indefinite" />
+          <animate attributeName="y" values="21; 29; 18; 27; 21" dur="0.82s" repeatCount="indefinite" />
+        </rect>
+      </g>
+      <text x="38" y="25" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="10.2" font-weight="800" fill="#f8fafc" letter-spacing="0.2">WEB AUDIO API</text>
+      <text x="38" y="38" font-family="'Consolas', 'Courier New', monospace" font-size="7.5" fill="#94a3b8" letter-spacing="0.6">RADIO SYNTH</text>
+    </g>
+
+    <!-- CHIP 5: SUPABASE (#10b981) -->
+    <g transform="translate(612, 25)">
+      <rect x="0" y="0" width="122" height="50" rx="7" fill="url(#tb-chip)" stroke="#10b981" stroke-opacity="0.55" stroke-width="1.2" />
+      <rect x="0" y="9" width="3" height="32" rx="1.5" fill="#10b981" />
+      <!-- Pulsing Cloud-Sync Ring -->
+      <circle cx="22" cy="25" r="7" stroke="#10b981" stroke-width="1.3" fill="none">
+        <animate attributeName="r" values="7; 14" dur="1.8s" repeatCount="indefinite" />
+        <animate attributeName="opacity" values="0.85; 0" dur="1.8s" repeatCount="indefinite" />
+      </circle>
+      <!-- Vector Database Cylinder -->
+      <g stroke="#10b981" stroke-width="1.6" fill="#06281e">
+        <path d="M 14 20 L 14 31 C 14 33.2 17.6 34.8 22 34.8 C 26.4 34.8 30 33.2 30 31 L 30 20" />
+        <path d="M 14 25.5 C 14 27.7 17.6 29.3 22 29.3 C 26.4 29.3 30 27.7 30 25.5" fill="none" />
+        <ellipse cx="22" cy="20" rx="8" ry="3.2" fill="#0a3b2c" />
+      </g>
+      <text x="39" y="25" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="11" font-weight="800" fill="#f8fafc" letter-spacing="0.3">SUPABASE</text>
+      <text x="39" y="38" font-family="'Consolas', 'Courier New', monospace" font-size="7.5" fill="#94a3b8" letter-spacing="0.6">REALTIME DB</text>
+    </g>
+
+    <!-- RIGHT TAG: PROPRIETARY // ALL RIGHTS RESERVED (#ef4444) -->
+    <g transform="translate(752, 25)">
+      <rect x="0" y="0" width="132" height="50" rx="7" fill="#160a12" stroke="#ef4444" stroke-opacity="0.65" stroke-width="1.2" />
+      <!-- Lock Icon -->
+      <g transform="translate(11, 15)">
+        <path d="M 3 9 L 3 5.5 C 3 2.8 5.2 1 7.5 1 C 9.8 1 12 2.8 12 5.5 L 12 9" stroke="#ef4444" stroke-width="1.8" stroke-linecap="round" fill="none" />
+        <rect x="1" y="9" width="13" height="10" rx="2" fill="#ef4444" fill-opacity="0.22" stroke="#ef4444" stroke-width="1.5" />
+        <circle cx="7.5" cy="14" r="1.4" fill="#ef4444">
+          <animate attributeName="opacity" values="1; 0.3; 1" dur="2s" repeatCount="indefinite" />
+        </circle>
+      </g>
+      <text x="31" y="22" font-family="'Consolas', 'Courier New', monospace" font-size="8.2" font-weight="700" fill="#ef4444" letter-spacing="0.6">PROPRIETARY //</text>
+      <text x="31" y="34" font-family="'Consolas', 'Courier New', monospace" font-size="7.2" font-weight="700" fill="#fca5a5" letter-spacing="0.3">ALL RIGHTS</text>
+      <text x="31" y="43" font-family="'Consolas', 'Courier New', monospace" font-size="7.2" font-weight="700" fill="#fca5a5" letter-spacing="0.3">RESERVED</text>
+    </g>
+  </g>
+</svg>
