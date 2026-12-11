@@ -8,7 +8,7 @@
 
 <!-- Update the href below if you deploy the live simulator to a different URL -->
 <p align="center">
-  <a href="https://rons-911-dispatch.netlify.app"><img src="./launch.svg" alt="Launch Live Simulator" width="100%" /></a>
+  <a href="https://ron-911-dispatch-simulator.netlify.app/"><img src="./launch.svg" alt="Launch Live Simulator" width="100%" /></a>
 </p>
 
 <p align="center">
