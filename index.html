@@ -42,6 +42,26 @@
     }
     ::-webkit-scrollbar-thumb:hover { background: #64748b; }
     ::-webkit-scrollbar-thumb:active { background: #38bdf8; }
+
+    /* Two-layer action-blocking tutorial & micro-tour styles */
+    @keyframes tutorialShake {
+      0%, 100% { transform: translateX(0); }
+      18% { transform: translateX(-8px); }
+      36% { transform: translateX(8px); }
+      54% { transform: translateX(-6px); }
+      72% { transform: translateX(6px); }
+      88% { transform: translateX(-3px); }
+    }
+    .tutorial-shake { animation: tutorialShake 0.4s ease-in-out; }
+    @keyframes tutorialRingPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.45; }
+    }
+    .tutorial-ring-pulse { animation: tutorialRingPulse 1.4s ease-in-out infinite; }
+    .tutorial-target-active {
+      position: relative;
+      z-index: 60;
+    }
   </style>
 </head>
 <body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col selection:bg-cyan-500 selection:text-white">
@@ -76,59 +96,61 @@
     </div>
   </div>
 
-  <!-- FIRST-TIME DISPATCHER INTERACTIVE HANDS-ON TRAINING COACH CARD -->
-  <div id="tutorialModalOverlay" class="hidden fixed bottom-16 left-2 right-2 md:bottom-6 md:left-6 md:right-auto z-50 md:w-full max-w-[calc(100vw-1rem)] md:max-w-md bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-xl shadow-2xl shadow-cyan-950/60 p-3 text-xs">
-    <div id="tutorialDragHandle" title="Drag to move" class="flex items-center justify-between gap-2 pb-1.5 mb-2 border-b border-slate-800/80 cursor-grab active:cursor-grabbing select-none touch-none">
-      <div class="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-400">
-        <span class="text-slate-400 text-xs leading-none tracking-tighter" aria-hidden="true">⋮⋮</span>
-        <span>Training Coach</span>
-      </div>
-      <span class="text-[10px] font-mono text-slate-500">Drag to move</span>
+  <!-- SUBTLE TOP PAUSED BADGE (SHOWN WHEN tutorialPaused === true) -->
+  <div id="pausedTourBadge" class="hidden fixed top-1.5 left-1/2 -translate-x-1/2 z-[75] pointer-events-none bg-cyan-950/95 text-cyan-200 border border-cyan-400/70 px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-widest uppercase shadow-lg shadow-cyan-950/80 flex items-center gap-1.5 whitespace-nowrap">
+    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+    <span>PAUSED — TOUR</span>
+  </div>
+
+  <!-- TWO-LAYER ACTION-BLOCKING SPOTLIGHT OVERLAY (SVG MASK DIM + CYAN RINGS) -->
+  <svg id="tutorialSpotlightSvg" class="hidden fixed inset-0 w-full h-full z-[55] pointer-events-none" aria-hidden="true">
+    <defs>
+      <mask id="tutorialSpotlightMask">
+        <rect x="0" y="0" width="100%" height="100%" fill="white" />
+        <g id="tutorialMaskCutouts"></g>
+      </mask>
+    </defs>
+    <rect x="0" y="0" width="100%" height="100%" fill="rgba(2, 6, 23, 0.60)" mask="url(#tutorialSpotlightMask)" />
+    <g id="tutorialRingOutlines"></g>
+  </svg>
+
+  <!-- ANCHORED 3-5 WORD MICRO-PILL TOOLTIP -->
+  <div id="tutorialMicroPill" class="hidden fixed z-[68] pointer-events-none">
+    <div id="tutorialMicroPillBody" class="bg-cyan-950/95 border-2 border-cyan-400 text-cyan-100 rounded-lg px-3 py-1.5 text-xs font-mono font-bold shadow-xl shadow-cyan-950/90 flex items-center gap-1.5 whitespace-nowrap transition-colors duration-150">
+      <span id="tutorialMicroPillIcon" class="text-cyan-300 text-[11px]"><i class="fa-solid fa-crosshairs"></i></span>
+      <span id="tutorialMicroPillText">Click Start Shift</span>
     </div>
+  </div>
 
-    <div class="flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0 flex-1">
-        <div id="tutorialStepIconBox" class="w-7 h-7 rounded-lg bg-cyan-500/20 border border-cyan-400/60 flex items-center justify-center text-cyan-300 text-xs shrink-0">
-          <i class="fa-solid fa-graduation-cap"></i>
-        </div>
-        <div class="min-w-0 flex-1">
-          <div class="flex items-center gap-1.5 flex-wrap">
-            <span id="tutorialStepBadge" class="px-2 py-0.5 rounded bg-cyan-900/90 border border-cyan-500/50 text-[10px] font-mono uppercase tracking-wider text-cyan-300 font-bold whitespace-nowrap shrink-0">Step 1/8</span>
-            <h3 id="tutorialStepTitle" class="font-bold text-slate-100 text-xs truncate">Welcome to CAD Training</h3>
-          </div>
-        </div>
-      </div>
+  <!-- ALWAYS-VISIBLE EXIT / SKIP PILL (OUTSIDE DIM LAYER) -->
+  <button id="tutorialExitBtn" type="button" onclick="handleTutorialExitClick()" class="hidden fixed bottom-16 left-2 md:bottom-4 md:left-4 z-[70] bg-slate-900/95 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-600/80 rounded-full px-3 py-1.5 text-[11px] font-mono font-semibold shadow-lg transition active:scale-95 flex items-center gap-1.5 whitespace-nowrap">
+    <i class="fa-solid fa-xmark text-[10px]"></i>
+    <span class="hidden md:inline">Exit Tutorial</span>
+    <span class="md:hidden">Skip</span>
+  </button>
 
-      <button id="tutorialMinimizeBtn" onclick="toggleTutorialMinimize()" aria-label="Minimize or Expand Training Coach" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 px-2.5 py-1.5 rounded-full text-xs font-mono font-bold whitespace-nowrap shrink-0 flex items-center gap-1 transition active:scale-95">
-        <i id="tutorialMinimizeIcon" class="fa-solid fa-minus"></i>
-        <span id="tutorialMinimizeLabel" class="text-[11px]">Minimize</span>
-      </button>
+  <!-- LAYER 2 NON-BLOCKING TAB TOUR BANNER -->
+  <div id="tabTourBanner" class="hidden fixed bottom-20 right-2 left-2 sm:left-auto sm:right-4 md:bottom-4 z-[67] bg-slate-900/95 backdrop-blur-md border border-cyan-500/60 rounded-xl px-3.5 py-2.5 shadow-2xl shadow-cyan-950/70 flex flex-wrap items-center justify-between gap-2.5 max-w-sm">
+    <div class="flex items-center gap-2 min-w-0">
+      <i class="fa-solid fa-route text-cyan-400 text-xs shrink-0"></i>
+      <span id="tabTourBannerText" class="text-xs font-mono text-slate-100 leading-snug">Quick tour of this tab?</span>
     </div>
-
-    <div id="tutorialCardBody" class="mt-2.5 space-y-2.5">
-      <div id="tutorialSpotlightHint" class="flex items-start gap-2 bg-cyan-950/70 border border-cyan-500/40 rounded-lg px-2.5 py-2 text-[11px] font-mono text-cyan-200">
-        <i class="fa-solid fa-hand-pointer text-cyan-400 mt-0.5 shrink-0"></i>
-        <span id="tutorialSpotlightText" class="leading-snug">Action required: Click "Start Shift" at top right</span>
-      </div>
-
-      <div id="tutorialStepBody" class="text-[11px] text-slate-300 leading-relaxed space-y-1 max-h-24 overflow-y-auto pr-1"></div>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/90">
-        <div id="tutorialProgressDots" class="flex items-center space-x-1"></div>
-
-        <div class="flex flex-wrap items-center gap-2 ml-auto">
-          <button id="tutorialPrevBtn" onclick="prevTutorialStep()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold px-2.5 py-1.5 rounded-lg text-xs transition active:scale-95 whitespace-nowrap">
-            <i class="fa-solid fa-arrow-left mr-1"></i> Back
-          </button>
-          <button id="tutorialNextBtn" onclick="nextTutorialStep()" class="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-cyan-950 transition active:scale-95 whitespace-nowrap">
-            Next <i class="fa-solid fa-arrow-right ml-1"></i>
-          </button>
-          <button onclick="exitTutorialMode(true)" aria-label="Exit Training Mode" class="text-xs font-mono font-bold text-amber-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-rose-700 border border-slate-700 transition whitespace-nowrap">
-            <span class="hidden sm:inline">Exit Training Mode</span><span class="sm:hidden">Exit</span>
-          </button>
-        </div>
-      </div>
+    <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+      <button id="tabTourAcceptBtn" type="button" onclick="acceptTabTourPrompt()" class="bg-cyan-600 hover:bg-cyan-500 text-white font-bold px-2.5 py-1 rounded-md text-[11px] font-mono transition active:scale-95 whitespace-nowrap">Show Me</button>
+      <button id="tabTourSkipBtn" type="button" onclick="skipTabTourPrompt()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-semibold px-2.5 py-1 rounded-md text-[11px] font-mono transition active:scale-95 whitespace-nowrap">Skip</button>
     </div>
+  </div>
+
+  <!-- LAYER 2 FIRST-EVENT BACKUP BADGE (NON-BLOCKING 1-LINE) -->
+  <div id="backupEventBadge" class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[67] bg-amber-950/95 border border-amber-500/80 text-amber-100 rounded-full px-3.5 py-1.5 shadow-xl flex items-center gap-2.5 text-xs font-mono font-bold whitespace-nowrap">
+    <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
+    <span>Backup needed — send unit</span>
+    <button type="button" onclick="dismissBackupEventBadge()" class="bg-amber-600 hover:bg-amber-500 text-white px-2.5 py-0.5 rounded-full text-[11px] font-bold transition active:scale-95">Got it</button>
+  </div>
+
+  <!-- LAYER 2 FIRST-EVENT PIN & WAIT TOOLTIP -->
+  <div id="pinWaitEventTooltip" class="hidden fixed z-[66] bg-cyan-950/95 border border-cyan-400/80 text-cyan-100 rounded-lg px-2.5 py-1 text-[11px] font-mono font-bold shadow-lg whitespace-nowrap cursor-pointer" onclick="dismissPinEventTooltip(true)">
+    <i class="fa-solid fa-map-pin text-amber-300 mr-1"></i>Hold call while units clear
   </div>
 
   <!-- STICKY CAD HEADER + TABS (wraps cleanly at 1366px and 125%/150% zoom) -->
@@ -193,10 +215,8 @@
             <i id="audioIcon" class="fa-solid fa-volume-high text-emerald-400"></i>
           </button>
 
-          <!-- START / PAUSE SHIFT -->
-          <button id="shiftToggleBtn" onclick="toggleShift()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs tracking-wider uppercase transition shadow-md shadow-emerald-950 active:scale-95 flex items-center gap-1.5 whitespace-nowrap">
-            <i class="fa-solid fa-play"></i> <span id="shiftBtnText">Start Shift</span>
-          </button>
+          <!-- START / PAUSE SHIFT SLOT -->
+          <div id="shiftToggleHeaderSlot" class="flex items-center shrink-0 empty:hidden"></div>
         </div>
       </div>
     </header>
@@ -238,13 +258,15 @@
 
     <!-- 1. TAB: ACTIVE CALL VIEW -->
     <div id="view-activeCall" class="tab-panel flex-1 min-h-0 flex flex-col space-y-4">
-      <div id="idleCallPlaceholder" class="flex-1 min-h-0 bg-slate-900/60 border border-slate-800 rounded-xl p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4 my-auto">
+      <div id="idleCallPlaceholder" class="flex-1 min-h-0 bg-slate-900/60 border border-slate-800 rounded-xl p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-5 my-auto">
         <div class="w-16 h-16 rounded-full bg-slate-800/80 border border-slate-700 flex items-center justify-center text-slate-500 text-2xl">
           <i class="fa-solid fa-radio"></i>
         </div>
-        <div class="max-w-md space-y-1">
-          <h3 class="text-base sm:text-lg font-bold text-slate-200">Dispatch Trunk Lines Ready</h3>
-          <p class="text-xs sm:text-sm text-slate-400">Press <strong class="text-emerald-400 font-semibold">"Start Shift"</strong> to receive calls. Accepted calls pin onto the <strong class="text-cyan-400">Live Tactical Map</strong> with a priority deadline so you can dispatch immediately or wait for returning units.</p>
+        <h3 class="text-base sm:text-lg font-bold tracking-wider uppercase text-slate-200">DISPATCH CONSOLE READY</h3>
+        <div id="idleCallCenterSlot" class="flex items-center justify-center empty:hidden">
+          <button id="shiftToggleBtn" onclick="toggleShift()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-3 min-h-[48px] rounded-xl text-sm tracking-wider uppercase transition shadow-lg shadow-emerald-950/80 active:scale-95 flex items-center gap-2 whitespace-nowrap">
+            <i class="fa-solid fa-play"></i> <span id="shiftBtnText">Start Shift</span>
+          </button>
         </div>
       </div>
 
@@ -564,8 +586,16 @@
 
   </main>
 
-  <footer class="border-t border-slate-800/80 bg-slate-950/90 py-2 px-4 pb-24 md:pb-4 text-center text-[11px] text-slate-400 font-mono shrink-0">
-    911 Emergency Dispatch Simulator • Created &amp; Developed by Ron Mathew
+  <footer class="border-t border-slate-800/80 bg-slate-950/90 py-2 px-4 pb-24 md:pb-4 text-center text-[11px] text-slate-400 font-mono shrink-0 flex flex-wrap items-center justify-center gap-x-2 gap-y-1">
+    <span>Ron's 911 Dispatch Simulator • Created &amp; Developed by Ron Mathew</span>
+    <span class="hidden sm:inline text-slate-600">|</span>
+    <span class="inline-flex items-center gap-2">
+      <a href="contact.html" class="text-slate-400 hover:text-cyan-400 transition">Contact</a>
+      <span class="text-slate-600">•</span>
+      <a href="terms.html" class="text-slate-400 hover:text-cyan-400 transition">Terms</a>
+      <span class="text-slate-600">•</span>
+      <a href="privacy.html" class="text-slate-400 hover:text-cyan-400 transition">Privacy</a>
+    </span>
   </footer>
 
   <!-- FIXED MOBILE BOTTOM-LEFT THUMB NAVIGATION DOCK (< 768px, clears Netlify bottom-right badge) -->
@@ -671,7 +701,16 @@
     }
 
     const GUEST_STORAGE_KEY = 'cad_guest_save_v1';
-    const TUTORIAL_STORAGE_KEY = 'cad_tutorial_seen_v1';
+    const TUTORIAL_STORAGE_KEY = 'cad_tutorial_seen';
+    const TOUR_STORAGE_KEYS = {
+      shop: 'tour_seen_shop',
+      vehicles: 'tour_seen_fleet',
+      building: 'tour_seen_station',
+      callLog: 'tour_seen_log',
+      liveMap: 'tour_seen_map',
+      backup: 'tour_seen_backup',
+      pin: 'tour_seen_pin'
+    };
 
     let isShiftActive = false;
     let score = 250;
@@ -690,9 +729,18 @@
     let masterDeadlineInterval = null;
     let secondsUntilNextCall = 4;
     let isTutorialMode = false;
-    let isTutorialMinimized = false;
+    let tutorialPaused = false;
     let currentTutorialStep = 0;
-    let tutorialQuestionsAsked = 0;
+    let tutorialFilledFields = new Set();
+    let pausedBackupCallId = null;
+    let realCallsAnsweredCount = 0;
+    let activeMicroTourTab = null;
+    let activeMicroTourStep = 0;
+    let pendingTourTab = null;
+    let pendingTourNeedsPause = false;
+    let tutorialShakeTimer = null;
+    let pinTooltipAutoHideTimer = null;
+    let tutorialRafId = null;
 
     const STATION_HQ_CANVAS = { x: 795, y: 455 };
 
@@ -1140,14 +1188,17 @@
     }
 
     async function persistProgress() {
-      try {
-        localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify({
-          score,
-          resolvedCount,
-          maxGarageSlots,
-          fleet: fleet.map(u => ({ id: u.id, name: u.name, category: u.category, speed: u.speed }))
-        }));
-      } catch (e) {}
+      if (!currentUser) {
+        try {
+          localStorage.setItem(GUEST_STORAGE_KEY, JSON.stringify({
+            score,
+            resolvedCount,
+            maxGarageSlots,
+            fleet: fleet.map(u => ({ id: u.id, name: u.name, category: u.category, speed: u.speed }))
+          }));
+        } catch (e) {}
+        return;
+      }
 
       if (supabaseClient && currentUser) {
         try {
@@ -1295,11 +1346,15 @@
      * Wipe local save/tutorial flags and restore starter defaults so previous
      * session or account data cannot leak into Guest Mode or another account.
      */
-    function resetStateToStarterDefaults() {
-      try {
-        localStorage.removeItem(GUEST_STORAGE_KEY);
-        localStorage.removeItem(TUTORIAL_STORAGE_KEY);
-      } catch (e) {}
+    function resetStateToStarterDefaults(clearLocalStorage = true) {
+      if (clearLocalStorage) {
+        try {
+          localStorage.removeItem(GUEST_STORAGE_KEY);
+          localStorage.removeItem(TUTORIAL_STORAGE_KEY);
+          localStorage.removeItem('cad_tutorial_seen_v1');
+          Object.values(TOUR_STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+        } catch (e) {}
+      }
 
       if (isShiftActive) {
         isShiftActive = false;
@@ -1321,7 +1376,14 @@
       incomingCallQueue = [];
       selectedIncidentId = null;
       selectedMapUnitIds.clear();
-      tutorialQuestionsAsked = 0;
+      tutorialFilledFields.clear();
+      pausedBackupCallId = null;
+      realCallsAnsweredCount = 0;
+      dismissBackupEventBadge();
+      dismissPinEventTooltip(false);
+      endMicroTour(false);
+      closeTabTourBanner();
+      setTutorialPaused(false);
       closeTopCallBar();
 
       score = 250;
@@ -1336,7 +1398,10 @@
       updateScoreUI();
       updateMapHUD(true);
       renderCallLogs();
-      enterTutorialMode(0);
+      if (clearLocalStorage) {
+        undockShiftButtonToCenter();
+        enterTutorialMode(0);
+      }
     }
 
     async function handleSignOut() {
@@ -1345,8 +1410,20 @@
       }
       currentUser = null;
       updateAuthUI(null);
-      resetStateToStarterDefaults();
-      showToast('Signed out — local save cleared & Training Mode restarted.', 'info');
+      resetStateToStarterDefaults(false);
+      loadGuestProgressFromLocalStorage();
+      renderFleetGrid();
+      renderShopUI();
+      updateScoreUI();
+      updateMapHUD(true);
+      renderCallLogs();
+      if (!isTourSeen(TUTORIAL_STORAGE_KEY)) {
+        undockShiftButtonToCenter();
+        enterTutorialMode(0);
+        showToast('Signed out — Guest Mode restored at starter defaults.', 'info');
+      } else {
+        showToast('Signed out — returned to Guest Mode.', 'info');
+      }
     }
 
     function handleResetSave() {
@@ -1771,6 +1848,10 @@
         renderShopUI();
       }
       requestAnimationFrame(resizeTacticalCanvases);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+      if (!isTutorialMode) {
+        maybeShowTabTourPrompt(tabId);
+      }
     }
 
     function resizeTacticalCanvases() {
@@ -1865,38 +1946,155 @@
       return 11;
     }
 
-    function toggleShift() {
-      isShiftActive = !isShiftActive;
+    let isShiftButtonDocked = false;
+    let isShiftButtonDocking = false;
+
+    function applyShiftButtonDockedClasses(btn) {
+      if (!btn) return;
+      btn.classList.remove('px-6', 'py-3', 'min-h-[48px]', 'rounded-xl', 'text-sm', 'shadow-lg', 'shadow-emerald-950/80', 'gap-2');
+      btn.classList.add('px-2.5', 'py-1.5', 'rounded-lg', 'text-xs', 'shadow-md', 'shadow-emerald-950', 'gap-1.5');
+    }
+
+    function applyShiftButtonCenteredClasses(btn) {
+      if (!btn) return;
+      btn.classList.remove('px-2.5', 'py-1.5', 'rounded-lg', 'text-xs', 'shadow-md', 'shadow-emerald-950', 'gap-1.5');
+      btn.classList.add('px-6', 'py-3', 'min-h-[48px]', 'rounded-xl', 'text-sm', 'shadow-lg', 'shadow-emerald-950/80', 'gap-2');
+    }
+
+    function dockShiftButtonImmediately() {
+      const btn = document.getElementById('shiftToggleBtn');
+      const headerSlot = document.getElementById('shiftToggleHeaderSlot');
+      if (!btn || !headerSlot) return;
+      btn.style.transition = '';
+      btn.style.transform = '';
+      btn.style.transformOrigin = '';
+      btn.style.zIndex = '';
+      btn.style.position = '';
+      applyShiftButtonDockedClasses(btn);
+      headerSlot.appendChild(btn);
+      isShiftButtonDocked = true;
+      isShiftButtonDocking = false;
+    }
+
+    function undockShiftButtonToCenter() {
+      const btn = document.getElementById('shiftToggleBtn');
+      const centerSlot = document.getElementById('idleCallCenterSlot');
+      if (!btn || !centerSlot) return;
+      btn.style.transition = '';
+      btn.style.transform = '';
+      btn.style.transformOrigin = '';
+      btn.style.zIndex = '';
+      btn.style.position = '';
+      applyShiftButtonCenteredClasses(btn);
+      centerSlot.appendChild(btn);
+      isShiftButtonDocked = false;
+      isShiftButtonDocking = false;
+    }
+
+    function activateShiftSession() {
+      isShiftActive = true;
       const btn = document.getElementById('shiftToggleBtn');
       const text = document.getElementById('shiftBtnText');
-
-      if (isShiftActive) {
-        text.textContent = 'Pause Shift';
+      if (text) text.textContent = 'Pause Shift';
+      if (btn) {
         btn.classList.replace('bg-emerald-600', 'bg-rose-600');
         btn.classList.replace('hover:bg-emerald-500', 'hover:bg-rose-500');
+      }
 
-        clearInterval(shiftClockInterval);
-        shiftClockInterval = setInterval(() => {
-          shiftTimeMinutes++;
-          const hrs = Math.floor(shiftTimeMinutes / 60) % 24;
-          const mins = shiftTimeMinutes % 60;
-          const ampm = hrs >= 12 ? 'PM' : 'AM';
-          document.getElementById('shiftClock').textContent = `${(hrs % 12 || 12).toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')} ${ampm}`;
-        }, 1000);
+      clearInterval(shiftClockInterval);
+      shiftClockInterval = setInterval(() => {
+        if (tutorialPaused) return;
+        shiftTimeMinutes++;
+        const hrs = Math.floor(shiftTimeMinutes / 60) % 24;
+        const mins = shiftTimeMinutes % 60;
+        const ampm = hrs >= 12 ? 'PM' : 'AM';
+        document.getElementById('shiftClock').textContent = `${(hrs % 12 || 12).toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')} ${ampm}`;
+      }, 1000);
 
-        secondsUntilNextCall = 2;
-        showToast(isTutorialMode ? "Training shift started! Stand by for your practice 911 call..." : "Shift active! Dispatch lines open.", 'info');
-        advanceTutorialOnAction('START_SHIFT');
+      secondsUntilNextCall = 2;
+      showToast(isTutorialMode ? "Tutorial shift started! Answer the incoming 911 call." : "Shift active! Dispatch lines open.", 'info');
+      advanceTutorialOnAction('START_SHIFT');
 
-        if (isTutorialMode && !ringingCall && openIncidents.length === 0) {
-          setTimeout(() => {
-            if (isShiftActive && isTutorialMode && !ringingCall) triggerTrainingCall();
-          }, 900);
-        }
+      if (isTutorialMode && !ringingCall && openIncidents.length === 0) {
+        triggerTrainingCall();
+      }
+    }
+
+    function animateDockShiftButtonAndStart() {
+      const btn = document.getElementById('shiftToggleBtn');
+      const headerSlot = document.getElementById('shiftToggleHeaderSlot');
+      if (!btn || !headerSlot) {
+        isShiftButtonDocked = true;
+        activateShiftSession();
+        return;
+      }
+
+      isShiftButtonDocking = true;
+      const firstRect = btn.getBoundingClientRect();
+
+      // Hide tutorial spotlight ring/pill while the button flies to the header slot
+      document.getElementById('tutorialSpotlightSvg')?.classList.add('hidden');
+      document.getElementById('tutorialMicroPill')?.classList.add('hidden');
+
+      // Move exact button node to the top-right header slot and apply docked sizing
+      applyShiftButtonDockedClasses(btn);
+      headerSlot.appendChild(btn);
+      const lastRect = btn.getBoundingClientRect();
+
+      const dx = (firstRect.left + firstRect.width / 2) - (lastRect.left + lastRect.width / 2);
+      const dy = (firstRect.top + firstRect.height / 2) - (lastRect.top + lastRect.height / 2);
+      const sx = firstRect.width / Math.max(1, lastRect.width);
+      const sy = firstRect.height / Math.max(1, lastRect.height);
+
+      btn.style.position = 'relative';
+      btn.style.zIndex = '80';
+      btn.style.transformOrigin = 'center center';
+      btn.style.transition = 'none';
+      btn.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+
+      // Force layout before playing transition
+      void btn.offsetWidth;
+
+      btn.style.transition = 'transform 450ms ease-in-out';
+      btn.style.transform = 'translate(0px, 0px) scale(1, 1)';
+
+      let completed = false;
+      const finishDocking = () => {
+        if (completed) return;
+        completed = true;
+        btn.style.transition = '';
+        btn.style.transform = '';
+        btn.style.transformOrigin = '';
+        btn.style.zIndex = '';
+        btn.style.position = '';
+        isShiftButtonDocked = true;
+        isShiftButtonDocking = false;
+        activateShiftSession();
+      };
+
+      btn.addEventListener('transitionend', finishDocking, { once: true });
+      setTimeout(finishDocking, 480);
+    }
+
+    function toggleShift() {
+      if (isShiftButtonDocking) return;
+
+      if (!isShiftActive && !isShiftButtonDocked) {
+        animateDockShiftButtonAndStart();
+        return;
+      }
+
+      if (!isShiftActive) {
+        activateShiftSession();
       } else {
-        text.textContent = 'Start Shift';
-        btn.classList.replace('bg-rose-600', 'bg-emerald-600');
-        btn.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+        isShiftActive = false;
+        const btn = document.getElementById('shiftToggleBtn');
+        const text = document.getElementById('shiftBtnText');
+        if (text) text.textContent = 'Start Shift';
+        if (btn) {
+          btn.classList.replace('bg-rose-600', 'bg-emerald-600');
+          btn.classList.replace('hover:bg-rose-500', 'hover:bg-emerald-500');
+        }
         clearInterval(shiftClockInterval);
         showToast("Shift paused.", 'info');
       }
@@ -1911,9 +2109,9 @@
     function startMasterDeadlineLoop() {
       clearInterval(masterDeadlineInterval);
       masterDeadlineInterval = setInterval(() => {
-        if (!isShiftActive) return;
+        if (!isShiftActive || tutorialPaused) return;
 
-        // 1. Spawn calls on heartbeat (suppressed during Training Mode so calls never overlap!)
+        // 1. Spawn calls on heartbeat (suppressed during Base Tutorial so calls never overlap!)
         if (!isTutorialMode && !ringingCall && incomingCallQueue.length === 0) {
           const maxConcurrentPins = fleet.length <= 4 ? 2 : 3;
           const availableUnitsCount = fleet.filter(u => u.status === 'AVAILABLE').length;
@@ -1927,8 +2125,8 @@
           }
         }
 
-        // 2. Ringing line timeout
-        if (ringingCall && !ringingCall.answered) {
+        // 2. Ringing line timeout (honors single-call backup first-event pause)
+        if (ringingCall && !ringingCall.answered && ringingCall.callId !== pausedBackupCallId) {
           ringingCall.ringTimeout--;
           document.getElementById('callCountdown').textContent = formatTime(ringingCall.ringTimeout);
           if (ringingCall.ringTimeout <= 0) {
@@ -1957,11 +2155,11 @@
           }
         }
 
-        // 3. Priority Dispatch Deadlines on Open Map Pins (paused during Training Mode)
+        // 3. Priority Dispatch Deadlines on Open Map Pins (paused during Base Tutorial or single backup prompt)
         if (!isTutorialMode) {
           for (let i = openIncidents.length - 1; i >= 0; i--) {
             const inc = openIncidents[i];
-            if (!inc.dispatched) {
+            if (!inc.dispatched && inc.callId !== pausedBackupCallId) {
               inc.deadlineRemaining--;
               if (inc.callId === selectedIncidentId) {
                 const dlEl = document.getElementById('mapBriefingDeadline');
@@ -2011,8 +2209,8 @@
       sounds.playRing();
       const topBar = document.getElementById('topCallBar');
       topBar.classList.replace('top-bar-hidden', 'top-bar-visible');
-      // State 1 — Ringing: pin floating overlay to top of viewport so visible from any scroll position
-      topBar.classList.add('fixed', 'top-0', 'inset-x-0', 'z-50', 'shadow-2xl');
+      // State 1 — Ringing: stick to top of viewport while staying in flow above <header>
+      topBar.classList.add('sticky', 'top-0', 'z-50', 'shadow-2xl');
       document.getElementById('topBarTrunkTag').textContent = callObj.isBackup ? 'ON-SCENE BACKUP CALL' : 'Incoming 911 Trunk';
       document.getElementById('callerNameHeader').textContent = callObj.isBackup ? `[BACKUP] ${callObj.callerName}` : `Caller ID: ${callObj.callerName}`;
       document.getElementById('callPriorityBadge').textContent = `Priority: ${callObj.severity} (${formatTime(callObj.deadlineRemaining)} Window)`;
@@ -2025,7 +2223,8 @@
     }
 
     function triggerTrainingCall() {
-      const template = JSON.parse(JSON.stringify(callScenarios[2]));
+      // Single-unit starter call (Police only) with NO backup escalation
+      const template = JSON.parse(JSON.stringify(callScenarios[4]));
       const callObj = {
         ...template,
         callId: 'TRAIN-101',
@@ -2034,7 +2233,8 @@
         initialWindow: 180,
         deadlineRemaining: 180,
         dispatched: false,
-        isBackup: false
+        isBackup: false,
+        escalation: null
       };
       ringCallOnTopBar(callObj);
     }
@@ -2112,17 +2312,25 @@
         sounds.playAlert();
         showToast(`URGENT BACKUP queued & pinned on map for ${parentCall.callId}!`, 'alert');
       }
+
+      maybeShowFirstBackupPrompt(backupObj.callId);
     }
 
     function pickupIncomingLine() {
       if (!ringingCall) return;
       sounds.playSquelch();
       ringingCall.answered = true;
-      tutorialQuestionsAsked = 0;
+      tutorialFilledFields.clear();
+      if (pausedBackupCallId === ringingCall.callId) {
+        dismissBackupEventBadge();
+      }
+      if (!isTutorialMode && !ringingCall.isBackup) {
+        realCallsAnsweredCount++;
+      }
 
       // State 2 — Active: dock topCallBar back into normal page layout flow
       const topBar = document.getElementById('topCallBar');
-      topBar?.classList.remove('fixed', 'top-0', 'inset-x-0');
+      topBar?.classList.remove('sticky', 'fixed', 'top-0', 'inset-x-0');
 
       if (!openIncidents.some(i => i.callId === ringingCall.callId)) {
         openIncidents.push(ringingCall);
@@ -2199,17 +2407,17 @@
 
       renderFormDispatchUnitsList();
       switchTab('activeCall');
-      if (window.innerWidth < 768) {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
       requestAnimationFrame(resizeTacticalCanvases);
       advanceTutorialOnAction('PICKUP_CALL');
+      if (!isTutorialMode && ringingCall && !ringingCall.isBackup && realCallsAnsweredCount >= 2) {
+        maybeShowFirstPinTooltip();
+      }
     }
 
     function selectDialogueOption(d) {
       if (!ringingCall) return;
       sounds.playSquelch();
-      tutorialQuestionsAsked++;
       const chat = document.getElementById('dialogueChatHistory');
       chat.innerHTML += `
         <div class="text-cyan-400"><strong>Dispatcher:</strong> "${d.q}"</div>
@@ -2217,6 +2425,13 @@
       `;
       chat.scrollTop = chat.scrollHeight;
 
+      const requiredFills = new Set((ringingCall.dialogues || []).map(x => x.fill).filter(Boolean));
+      const checkAllFilled = () => requiredFills.size > 0
+        ? Array.from(requiredFills).every(f => tutorialFilledFields.has(f))
+        : tutorialFilledFields.size >= 2;
+      const wasAllFilled = checkAllFilled();
+
+      if (d.fill) tutorialFilledFields.add(d.fill);
       if (d.fill === 'caller') document.getElementById('formCaller').value = ringingCall.callerName;
       if (d.fill === 'location') document.getElementById('formLocation').value = ringingCall.location;
       if (d.fill === 'type') {
@@ -2224,13 +2439,22 @@
         document.getElementById('formRecommended').textContent = `Recommended: ${ringingCall.recommended}`;
       }
 
-      if (tutorialQuestionsAsked >= 2) {
+      const allFilled = checkAllFilled();
+      if (allFilled && !wasAllFilled) {
+        const dispatchList = document.getElementById('dispatchUnitsList');
+        const dispatchTarget = (dispatchList && dispatchList.parentElement) || dispatchList || document.getElementById('formDispatchBtn');
+        if (dispatchTarget && typeof dispatchTarget.scrollIntoView === 'function') {
+          setTimeout(() => {
+            dispatchTarget.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
+        }
         advanceTutorialOnAction('ASK_QUESTIONS');
       }
     }
 
     function deferToMapQueue() {
       if (!ringingCall) return;
+      dismissPinEventTooltip(true);
       const savedId = ringingCall.callId;
       const savedWindow = formatTime(ringingCall.deadlineRemaining);
       selectedIncidentId = savedId;
@@ -2239,7 +2463,6 @@
       updateScoreUI();
       updateMapHUD(true);
       showToast(`${savedId} pinned to Live Tactical Map (${savedWindow} window).`, 'info');
-      advanceTutorialOnAction('PIN_AND_HOLD');
       promoteNextQueuedCall();
       secondsUntilNextCall = getNextCallIntervalSeconds();
     }
@@ -2257,7 +2480,7 @@
 
     function closeTopCallBar() {
       const topBar = document.getElementById('topCallBar');
-      topBar?.classList.remove('fixed', 'top-0', 'inset-x-0');
+      topBar?.classList.remove('sticky', 'fixed', 'top-0', 'inset-x-0');
       topBar?.classList.replace('top-bar-visible', 'top-bar-hidden');
       document.getElementById('pickupCallBtn')?.classList.remove('hidden');
       document.getElementById('hangupCallBtn')?.classList.add('hidden');
@@ -2279,9 +2502,11 @@
         label.className = `flex items-center justify-between p-2 min-h-[44px] rounded border text-xs cursor-pointer ${
           disabled ? 'bg-slate-950/40 border-slate-900 opacity-60' : 'bg-slate-950 hover:bg-slate-800 border-slate-800'
         }`;
+        label.dataset.unitCategory = v.category;
+        label.dataset.unitId = v.id;
         label.innerHTML = `
           <div class="flex items-center space-x-2">
-            <input type="checkbox" value="${v.id}" ${disabled ? 'disabled' : ''} class="unit-form-checkbox w-4 h-4 accent-cyan-500">
+            <input type="checkbox" value="${v.id}" data-category="${v.category}" ${disabled ? 'disabled' : ''} onchange="handleFormUnitCheckboxChange('${v.id}', '${v.category}', this.checked)" class="unit-form-checkbox w-4 h-4 accent-cyan-500">
             <span class="font-bold text-slate-200">${v.name}</span>
             <span class="text-[10px] text-slate-400">(${v.category})</span>
           </div>
@@ -2344,6 +2569,7 @@
         let elapsed = 0;
         const moveInterval = setInterval(() => {
           if (v.status !== 'EN_ROUTE') { clearInterval(moveInterval); return; }
+          if (tutorialPaused) return;
           elapsed++;
           v.timeRemaining = Math.max(0, transitSec - elapsed);
           const progress = Math.min(1, elapsed / transitSec);
@@ -2381,6 +2607,7 @@
 
       sounds.playAlert();
       showToast(`${dispatchedUnits.length} unit(s) dispatched to ${targetIncident.callId}!`, 'info');
+      dismissPinEventTooltip(false);
       advanceTutorialOnAction('DISPATCH_UNITS');
 
       if (ringingCall && ringingCall.callId === targetIncident.callId) {
@@ -2428,6 +2655,7 @@
       const hasHeavyLadder = allPrimaryUnits.some(u => getVehicleModelKey(u) === 'heavy_ladder_truck');
       const duration = (isFireOrHazard && hasHeavyLadder) ? 5 : 10;
       const resInterval = setInterval(() => {
+        if (tutorialPaused) return;
         elapsed++;
         allPrimaryUnits.forEach(u => {
           if (u.status === 'ON_SCENE') u.resolveProgress = Math.min(100, Math.round((elapsed / duration) * 100));
@@ -2478,6 +2706,7 @@
       const hasHeavyLadder = allUnits.some(u => getVehicleModelKey(u) === 'heavy_ladder_truck');
       const duration = (isFireOrHazard && hasHeavyLadder) ? 4 : 8;
       const resInterval = setInterval(() => {
+        if (tutorialPaused) return;
         elapsed++;
         backupUnits.forEach(u => {
           if (u.status === 'ON_SCENE') u.resolveProgress = Math.min(100, Math.round((elapsed / duration) * 100));
@@ -2508,15 +2737,22 @@
     function returnUnitsToBase(units) {
       units.forEach(u => {
         u.status = 'COOLDOWN';
-        setTimeout(() => {
-          u.status = 'AVAILABLE';
-          u.currentCanvas = { ...STATION_HQ_CANVAS };
-          u.routeCanvas = [];
-          u.resolveProgress = 0;
-          renderFleetGrid();
-          renderFormDispatchUnitsList();
-          updateMapHUD(true);
-        }, 5000);
+        let remaining = 5;
+        const cooldownInterval = setInterval(() => {
+          if (u.status !== 'COOLDOWN') { clearInterval(cooldownInterval); return; }
+          if (tutorialPaused) return;
+          remaining--;
+          if (remaining <= 0) {
+            clearInterval(cooldownInterval);
+            u.status = 'AVAILABLE';
+            u.currentCanvas = { ...STATION_HQ_CANVAS };
+            u.routeCanvas = [];
+            u.resolveProgress = 0;
+            renderFleetGrid();
+            renderFormDispatchUnitsList();
+            updateMapHUD(true);
+          }
+        }, 1000);
       });
       renderFleetGrid();
       updateMapHUD(true);
@@ -2745,14 +2981,14 @@
             <div class="space-y-1">
               <div class="flex justify-between items-center">
                 <span class="text-[10px] font-mono text-slate-500">${v.id}</span>
-                <span class="text-[10px] font-mono px-2 py-0.5 rounded font-bold border ${badgeColor}">${v.status}</span>
+                <span class="fleet-status-badge text-[10px] font-mono px-2 py-0.5 rounded font-bold border ${badgeColor}">${v.status}</span>
               </div>
               <h4 class="font-bold text-sm text-slate-100">${v.name}</h4>
               <span class="text-xs text-slate-400 block">${v.category} Division</span>
             </div>
             
             ${v.status === 'ON_SCENE' ? `
-              <div class="space-y-1">
+              <div class="fleet-clearance-wrap space-y-1">
                 <div class="flex justify-between text-[10px] text-amber-300 font-mono">
                   <span>Scene Clearance</span>
                   <span>${v.resolveProgress}%</span>
@@ -2823,7 +3059,7 @@
         : `${nextBayCost.toLocaleString()} PTS (+1 Bay)`;
 
       const garageCardHtml = `
-        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:col-span-2">
+        <div id="shopGarageCard" class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 md:col-span-2">
           <div class="space-y-1 flex-1">
             <div class="flex flex-wrap items-center gap-2">
               <span class="text-[10px] font-mono bg-purple-950 text-purple-300 border border-purple-800 px-2 py-0.5 rounded font-bold">STATION UPGRADE</span>
@@ -2944,326 +3180,790 @@
     }
 
     // ==========================================
-    // 9. INTERACTIVE 8-STEP HANDS-ON TRAINING MODE
+    // 9. TWO-LAYER ACTION-BLOCKING TUTORIAL & MICRO-TOURS
     // ==========================================
-    const TUTORIAL_STEPS = [
+    const BASE_TUTORIAL_STEPS = [
       {
-        title: '1. Start Your Dispatch Shift',
-        icon: 'fa-solid fa-play',
+        id: 'start_shift',
         tab: 'activeCall',
-        highlightIds: ['shiftToggleBtn'],
-        spotlightLabel: 'Action required: Click "Start Shift" at the top right',
-        body: `
-          <p>Welcome to the <strong>CAD Emergency Dispatch Console</strong>! While you are in <strong>Training Mode</strong>, calls will <strong>never overlap</strong> and timers are paused so you can learn every tool at your own pace.</p>
-          <p>Click the green <strong class="text-emerald-400">Start Shift</strong> button at the top right to open the 911 trunk lines.</p>
-        `
+        getTargets: () => [document.getElementById('shiftToggleBtn')].filter(Boolean),
+        getPillAnchor: () => document.getElementById('shiftToggleBtn'),
+        placement: 'below',
+        prompt: 'Click Start Shift',
+        defaultError: 'Click Start Shift first'
       },
       {
-        title: '2. Answer the Incoming 911 Trunk',
-        icon: 'fa-solid fa-phone-volume',
+        id: 'answer_call',
         tab: 'activeCall',
-        highlightIds: ['topCallBar', 'pickupCallBtn'],
-        spotlightLabel: 'Action required: Click "Pick Up Call" on the red top banner',
         onEnter: () => {
           if (isShiftActive && !ringingCall && openIncidents.length === 0) triggerTrainingCall();
         },
-        body: `
-          <p>When a civilian dials 911, the red <strong>Incoming 911 Trunk</strong> slides down across the top of your console showing the Caller ID and Priority level.</p>
-          <p>Click <strong class="text-emerald-400">Pick Up Call</strong> to connect to the caller.</p>
-        `
+        getTargets: () => [document.getElementById('pickupCallBtn')].filter(Boolean),
+        getPillAnchor: () => document.getElementById('pickupCallBtn') || document.getElementById('topCallBar'),
+        placement: 'beside',
+        prompt: 'Answer incoming call',
+        defaultError: 'Pick up the call first'
       },
       {
-        title: '3. Question the Caller & Fill Intake',
-        icon: 'fa-solid fa-comments',
+        id: 'gather_info',
         tab: 'activeCall',
-        highlightIds: ['dialogueTerminalCard', 'intakeFormCard'],
-        spotlightLabel: 'Action required: Click 2+ questions in the Caller & Radio Stream',
-        body: `
-          <p>Click the numbered questions in the <strong>Caller &amp; Radio Stream</strong> on the right. Each answer automatically fills out the <strong>Incident Intake Form</strong> on the left and reveals which divisions (<strong>Police</strong>, <strong>Fire</strong>, or <strong>EMS</strong>) are required.</p>
-        `
+        getTargets: () => [document.getElementById('dialogueOptionsGrid')].filter(Boolean),
+        getPillAnchor: () => document.getElementById('dialogueOptionsGrid'),
+        placement: 'above',
+        prompt: 'Ask caller questions',
+        defaultError: 'Ask questions first'
       },
       {
-        title: '4. Pin & Hold vs. Immediate Dispatch',
-        icon: 'fa-solid fa-map-pin',
+        id: 'select_unit',
         tab: 'activeCall',
-        highlightIds: ['pinAndWaitBtn', 'formDispatchBtn'],
-        spotlightLabel: 'Action required: Click "Pin & Wait" to hold this incident on the map',
-        body: `
-          <p>You don't always have to dispatch immediately! If your units are busy on another emergency, click <strong class="text-amber-300">Pin &amp; Wait</strong> to close the phone line while keeping the emergency pinned on the <strong>Live Tactical Map</strong> until its priority countdown runs out.</p>
-        `
+        getTargets: () => {
+          const reqCat = getTutorialRequiredCategory();
+          return Array.from(document.querySelectorAll('#dispatchUnitsList label')).filter(
+            lbl => lbl.dataset.unitCategory === reqCat
+          );
+        },
+        getPillAnchor: () => {
+          const reqCat = getTutorialRequiredCategory();
+          return Array.from(document.querySelectorAll('#dispatchUnitsList label')).find(
+            lbl => lbl.dataset.unitCategory === reqCat
+          ) || document.getElementById('dispatchUnitsList');
+        },
+        placement: 'beside',
+        getPrompt: () => `Select ${getTutorialRequiredCategory()} unit`,
+        getDefaultError: () => `Select ${getTutorialRequiredCategory()} unit first`
       },
       {
-        title: '5. Live Tactical Map & Dispatching',
-        icon: 'fa-solid fa-map-location-dot',
-        tab: 'liveMap',
-        highlightIds: ['mapDispatchHudCard', 'mapDispatchBtn'],
-        spotlightLabel: 'Action required: Check Police & EMS units, then click "Dispatch Selected From Map"',
-        body: `
-          <p>In the <strong>Live Tactical Map</strong>, select any active pin from the dropdown (or click it on the map), check the required units (for a <em>Vehicle Collision</em>, check both a <strong>Police</strong> cruiser and an <strong>EMS</strong> ambulance), and click <strong class="text-emerald-400">Dispatch Selected From Map</strong>.</p>
-        `
+        id: 'dispatch_unit',
+        tab: 'activeCall',
+        getTargets: () => [document.getElementById('formDispatchBtn')].filter(Boolean),
+        getPillAnchor: () => document.getElementById('formDispatchBtn'),
+        placement: 'beside',
+        prompt: 'Send unit now',
+        defaultError: 'Dispatch unit first'
       },
       {
-        title: '6. Priority Windows & Urgent Backup',
-        icon: 'fa-solid fa-triangle-exclamation',
-        tab: 'liveMap',
-        highlightIds: ['mapIncidentBriefing', 'tab-vehicles'],
-        spotlightLabel: 'Review how Priority Windows and Backup Escalations work, then click Next',
-        body: `
-          <p>Different emergencies give you different response windows before expiring: <strong class="text-rose-400">Critical / High / Urgent Backup (30s)</strong>, <strong class="text-amber-300">Medium (75s)</strong>, and <strong class="text-emerald-400">Low (150s)</strong>.</p>
-          <p>Units drive along city roads (<em>En Route</em> &rarr; <em>On Scene</em> &rarr; <em>Cooldown</em>). Sometimes on-scene units radio in for <strong>Urgent Backup</strong> on the top bar!</p>
-        `
-      },
-      {
-        title: '7. Dispatch Shop & Garage Expansion',
-        icon: 'fa-solid fa-store',
-        tab: 'shop',
-        highlightIds: ['tab-shop', 'shopItemsGrid'],
-        spotlightLabel: 'Review upgrades in the Dispatch Shop, then click Next',
-        body: `
-          <p>Resolving calls awards <strong>Score Points</strong>. Spend them in the <strong>Dispatch Shop</strong> to buy specialized units (Police Interceptor, Heavy Ladder Truck, SWAT Tactical Truck) and <strong>+1 Garage Bay Extensions</strong> (Sector 1 cap: 10 bays) as Threat Tiers scale.</p>
-        `
-      },
-      {
-        title: '8. Ready for Live Dispatch Operations!',
-        icon: 'fa-solid fa-shield-halved',
-        tab: 'liveMap',
-        highlightIds: ['authStatusPill', 'tutorialReplayBtn'],
-        spotlightLabel: 'Click "Graduate to Live Shift" (or "Exit Training") whenever you are ready',
-        body: `
-          <p>You're ready! Progress saves automatically in <strong>Guest Mode</strong>, or you can click <strong>Sign In / Save</strong> at the top to sync your score and fleet to the cloud.</p>
-          <p>Click <strong class="text-emerald-400">Graduate to Live Shift</strong> below to begin live multi-call dispatch!</p>
-        `
+        id: 'track_live',
+        tab: null,
+        getTargets: () => {
+          const isMobile = window.innerWidth < 768;
+          const el = isMobile
+            ? document.getElementById('mobile-tab-liveMap')
+            : document.getElementById('tab-liveMap');
+          return el ? [el] : [];
+        },
+        getPillAnchor: () => {
+          const isMobile = window.innerWidth < 768;
+          return isMobile
+            ? document.getElementById('mobile-tab-liveMap')
+            : document.getElementById('tab-liveMap');
+        },
+        placement: 'auto-tab',
+        prompt: 'Watch your unit live',
+        defaultError: 'Click Live Tactical Map'
       }
     ];
 
-    let isDraggingTutorialHud = false;
-    let tutorialDragOffsetX = 0;
-    let tutorialDragOffsetY = 0;
-    let tutorialHasCustomPos = false;
-
-    function clampTutorialPosition(left, top) {
-      const overlay = document.getElementById('tutorialModalOverlay');
-      if (!overlay) return { left, top };
-      const margin = 8;
-      const rect = overlay.getBoundingClientRect();
-      const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
-      const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
-      return {
-        left: Math.min(Math.max(margin, left), maxLeft),
-        top: Math.min(Math.max(margin, top), maxTop)
-      };
-    }
-
-    function clampTutorialHudPosition() {
-      if (!tutorialHasCustomPos) return;
-      const overlay = document.getElementById('tutorialModalOverlay');
-      if (!overlay || overlay.classList.contains('hidden')) return;
-      const rect = overlay.getBoundingClientRect();
-      const currentLeft = parseFloat(overlay.style.left);
-      const currentTop = parseFloat(overlay.style.top);
-      const clamped = clampTutorialPosition(
-        Number.isFinite(currentLeft) ? currentLeft : rect.left,
-        Number.isFinite(currentTop) ? currentTop : rect.top
-      );
-      overlay.style.left = `${clamped.left}px`;
-      overlay.style.top = `${clamped.top}px`;
-    }
-
-    function initTutorialHudDrag() {
-      const overlay = document.getElementById('tutorialModalOverlay');
-      const handle = document.getElementById('tutorialDragHandle');
-      if (!overlay || !handle || handle.dataset.dragInit === 'true') return;
-      handle.dataset.dragInit = 'true';
-
-      const startDrag = (e) => {
-        if (e.target.closest('button, a, input, select, textarea')) return;
-        if (e.type === 'mousedown' && e.button !== 0) return;
-
-        const point = e.touches ? e.touches[0] : e;
-        if (!point) return;
-
-        const rect = overlay.getBoundingClientRect();
-        overlay.style.width = `${rect.width}px`;
-        overlay.style.bottom = 'auto';
-        overlay.style.right = 'auto';
-        overlay.style.left = `${rect.left}px`;
-        overlay.style.top = `${rect.top}px`;
-
-        tutorialDragOffsetX = point.clientX - rect.left;
-        tutorialDragOffsetY = point.clientY - rect.top;
-        isDraggingTutorialHud = true;
-        tutorialHasCustomPos = true;
-
-        if (e.type === 'mousedown') {
-          e.preventDefault();
-        }
-      };
-
-      const onMove = (e) => {
-        if (!isDraggingTutorialHud) return;
-        if (e.cancelable) e.preventDefault();
-        const point = e.touches ? e.touches[0] : e;
-        if (!point) return;
-
-        const clamped = clampTutorialPosition(
-          point.clientX - tutorialDragOffsetX,
-          point.clientY - tutorialDragOffsetY
-        );
-        overlay.style.left = `${clamped.left}px`;
-        overlay.style.top = `${clamped.top}px`;
-      };
-
-      const endDrag = () => {
-        isDraggingTutorialHud = false;
-      };
-
-      handle.addEventListener('mousedown', startDrag);
-      handle.addEventListener('touchstart', startDrag, { passive: true });
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('touchmove', onMove, { passive: false });
-      document.addEventListener('mouseup', endDrag);
-      document.addEventListener('touchend', endDrag);
-      document.addEventListener('touchcancel', endDrag);
-    }
-
-    function toggleTutorialMinimize() {
-      isTutorialMinimized = !isTutorialMinimized;
-      const body = document.getElementById('tutorialCardBody');
-      const icon = document.getElementById('tutorialMinimizeIcon');
-      const label = document.getElementById('tutorialMinimizeLabel');
-      if (body) body.classList.toggle('hidden', isTutorialMinimized);
-      if (icon) icon.className = isTutorialMinimized ? 'fa-solid fa-plus' : 'fa-solid fa-minus';
-      if (label) label.textContent = isTutorialMinimized ? 'Expand' : 'Minimize';
-      clampTutorialHudPosition();
-    }
-
-    function clearTutorialHighlights() {
-      document.querySelectorAll('.tutorial-spotlight-ring').forEach(el => {
-        el.classList.remove('tutorial-spotlight-ring', 'ring-2', 'ring-cyan-400', 'ring-offset-2', 'ring-offset-slate-950', 'relative', 'z-30');
-      });
-    }
-
-    function applyTutorialHighlights(ids = []) {
-      clearTutorialHighlights();
-      let firstVisibleEl = null;
-      ids.forEach(id => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.classList.add('tutorial-spotlight-ring', 'ring-2', 'ring-cyan-400', 'ring-offset-2', 'ring-offset-slate-950', 'relative', 'z-30');
-          if (!firstVisibleEl && el.offsetParent !== null) {
-            firstVisibleEl = el;
+    const MICRO_TOURS = {
+      shop: {
+        label: 'Shop',
+        steps: [
+          {
+            getTarget: () => document.querySelector('#shopItemsGrid > div:first-child'),
+            placement: 'above',
+            prompt: 'Buy faster units here'
+          },
+          {
+            getTarget: () => document.getElementById('shopGarageCard'),
+            placement: 'above',
+            prompt: 'Expand bays for more fleet',
+            alwaysScroll: true
           }
+        ]
+      },
+      vehicles: {
+        label: 'Fleet',
+        steps: [
+          {
+            getTarget: () => document.querySelector('#fleetGrid .fleet-status-badge') || document.querySelector('#fleetGrid > div:first-child'),
+            placement: 'below',
+            prompt: 'Available, En Route, On Scene'
+          },
+          {
+            getTarget: () => document.querySelector('#fleetGrid .fleet-clearance-wrap') || document.querySelector('#fleetGrid > div:first-child'),
+            placement: 'below',
+            prompt: 'Auto-returns after cooldown'
+          }
+        ]
+      },
+      building: {
+        label: 'Station HQ',
+        steps: [
+          {
+            getTarget: () => document.querySelector('#view-building .grid') || document.getElementById('stationThreatTierBadge'),
+            placement: 'below',
+            prompt: 'Shows capacity & threat tier'
+          }
+        ]
+      },
+      callLog: {
+        label: 'Call Log',
+        steps: [
+          {
+            getTarget: () => document.querySelector('#view-callLog table') || document.getElementById('view-callLog'),
+            placement: 'above',
+            prompt: 'Review past calls & scores'
+          }
+        ]
+      },
+      liveMap: {
+        label: 'Live Tactical Map',
+        steps: [
+          {
+            getTarget: () => document.getElementById('mapPinDropdown'),
+            placement: 'below',
+            prompt: 'Pick an active incident'
+          },
+          {
+            getTarget: () => document.getElementById('mapFleetSelectorList'),
+            placement: 'above',
+            prompt: 'Check available units'
+          },
+          {
+            getTarget: () => document.getElementById('mapDispatchBtn'),
+            placement: 'above',
+            prompt: 'Send units straight from map'
+          }
+        ]
+      }
+    };
+
+    function getTutorialRequiredCategory() {
+      if (ringingCall && Array.isArray(ringingCall.requiredCategories) && ringingCall.requiredCategories.length > 0) {
+        return ringingCall.requiredCategories[0];
+      }
+      return 'Police';
+    }
+
+    function setTutorialPaused(paused) {
+      tutorialPaused = Boolean(paused);
+      const badge = document.getElementById('pausedTourBadge');
+      if (badge) badge.classList.toggle('hidden', !tutorialPaused);
+    }
+
+    function isTourSeen(key) {
+      try { return localStorage.getItem(key) === 'true'; } catch (e) { return false; }
+    }
+
+    function markTourSeen(key) {
+      try { localStorage.setItem(key, 'true'); } catch (e) {}
+    }
+
+    function getCurrentPillNormalPrompt() {
+      if (isTutorialMode) {
+        const step = BASE_TUTORIAL_STEPS[currentTutorialStep];
+        if (!step) return '';
+        return typeof step.getPrompt === 'function' ? step.getPrompt() : step.prompt;
+      }
+      if (activeMicroTourTab && MICRO_TOURS[activeMicroTourTab]) {
+        const step = MICRO_TOURS[activeMicroTourTab].steps[activeMicroTourStep];
+        return step ? step.prompt : '';
+      }
+      return '';
+    }
+
+    function setMicroPillNormalStyle(text) {
+      const body = document.getElementById('tutorialMicroPillBody');
+      const icon = document.getElementById('tutorialMicroPillIcon');
+      const textEl = document.getElementById('tutorialMicroPillText');
+      if (!body || !textEl) return;
+      body.classList.remove('bg-rose-950', 'border-rose-500', 'text-rose-200', 'tutorial-shake');
+      body.classList.add('bg-cyan-950/95', 'border-cyan-400', 'text-cyan-100');
+      if (icon) {
+        icon.className = 'text-cyan-300 text-[11px]';
+        icon.innerHTML = `<i class="fa-solid fa-crosshairs"></i>`;
+      }
+      textEl.textContent = text;
+    }
+
+    function triggerTutorialShake(message) {
+      const body = document.getElementById('tutorialMicroPillBody');
+      const icon = document.getElementById('tutorialMicroPillIcon');
+      const textEl = document.getElementById('tutorialMicroPillText');
+      if (!body || !textEl) return;
+
+      clearTimeout(tutorialShakeTimer);
+      body.classList.remove('bg-cyan-950/95', 'border-cyan-400', 'text-cyan-100', 'tutorial-shake');
+      body.classList.add('bg-rose-950', 'border-rose-500', 'text-rose-200');
+      if (icon) {
+        icon.className = 'text-rose-300 text-[11px]';
+        icon.innerHTML = `<i class="fa-solid fa-circle-exclamation"></i>`;
+      }
+      textEl.textContent = message;
+
+      // Force reflow so rapid wrong clicks replay the ~400ms shake animation
+      void body.offsetWidth;
+      body.classList.add('tutorial-shake');
+
+      tutorialShakeTimer = setTimeout(() => {
+        body.classList.remove('tutorial-shake');
+        setMicroPillNormalStyle(getCurrentPillNormalPrompt());
+      }, 1400);
+    }
+
+    function getActiveSpotlightElements() {
+      if (isTutorialMode) {
+        const step = BASE_TUTORIAL_STEPS[currentTutorialStep];
+        if (!step) return [];
+        return step.getTargets().filter(el => el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0);
+      }
+      if (activeMicroTourTab && MICRO_TOURS[activeMicroTourTab]) {
+        const step = MICRO_TOURS[activeMicroTourTab].steps[activeMicroTourStep];
+        const el = step && typeof step.getTarget === 'function' ? step.getTarget() : null;
+        return el && el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0 ? [el] : [];
+      }
+      return [];
+    }
+
+    function positionMicroPillNearRect(anchorRect, placement) {
+      const pill = document.getElementById('tutorialMicroPill');
+      if (!pill || !anchorRect) return;
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const margin = 8;
+      const gap = 10;
+      const bottomSafe = vw < 768 ? 72 : margin;
+
+      const pillRect = pill.getBoundingClientRect();
+      const pw = pillRect.width || 180;
+      const ph = pillRect.height || 34;
+
+      let effectivePlacement = placement;
+      if (effectivePlacement === 'auto-tab') {
+        effectivePlacement = vw < 768 ? 'above' : 'below';
+      }
+      if (effectivePlacement === 'beside' && vw < 768) {
+        effectivePlacement = 'above';
+      }
+
+      let left = anchorRect.left + anchorRect.width / 2 - pw / 2;
+      let top = anchorRect.bottom + gap;
+
+      if (effectivePlacement === 'above') {
+        top = anchorRect.top - ph - gap;
+        if (top < margin) top = anchorRect.bottom + gap;
+      } else if (effectivePlacement === 'below') {
+        top = anchorRect.bottom + gap;
+        if (top + ph > vh - bottomSafe) top = anchorRect.top - ph - gap;
+      } else if (effectivePlacement === 'beside') {
+        left = anchorRect.right + gap;
+        top = anchorRect.top + anchorRect.height / 2 - ph / 2;
+        if (left + pw > vw - margin) {
+          left = anchorRect.left - pw - gap;
         }
+        if (left < margin) {
+          left = anchorRect.left + anchorRect.width / 2 - pw / 2;
+          top = anchorRect.top - ph - gap;
+          if (top < margin) top = anchorRect.bottom + gap;
+        }
+      }
+
+      left = Math.min(Math.max(margin, left), Math.max(margin, vw - pw - margin));
+      top = Math.min(Math.max(margin, top), Math.max(margin, vh - ph - bottomSafe));
+
+      pill.style.left = `${Math.round(left)}px`;
+      pill.style.top = `${Math.round(top)}px`;
+    }
+
+    function syncSpotlightOverlay() {
+      const svg = document.getElementById('tutorialSpotlightSvg');
+      const cutouts = document.getElementById('tutorialMaskCutouts');
+      const outlines = document.getElementById('tutorialRingOutlines');
+      const pill = document.getElementById('tutorialMicroPill');
+      if (!svg || !cutouts || !outlines || !pill) return;
+
+      if (!isTutorialMode && !activeMicroTourTab) {
+        svg.classList.add('hidden');
+        pill.classList.add('hidden');
+        return;
+      }
+
+      if (isShiftButtonDocking) {
+        svg.classList.add('hidden');
+        pill.classList.add('hidden');
+        return;
+      }
+
+      const targets = getActiveSpotlightElements();
+      svg.classList.remove('hidden');
+      pill.classList.remove('hidden');
+
+      const pad = 4;
+      const svgNs = 'http://www.w3.org/2000/svg';
+      cutouts.innerHTML = '';
+      outlines.innerHTML = '';
+
+      targets.forEach(el => {
+        const r = el.getBoundingClientRect();
+        const x = Math.max(0, r.left - pad);
+        const y = Math.max(0, r.top - pad);
+        const w = r.width + pad * 2;
+        const h = r.height + pad * 2;
+
+        const hole = document.createElementNS(svgNs, 'rect');
+        hole.setAttribute('x', x);
+        hole.setAttribute('y', y);
+        hole.setAttribute('width', w);
+        hole.setAttribute('height', h);
+        hole.setAttribute('rx', '10');
+        hole.setAttribute('fill', 'black');
+        cutouts.appendChild(hole);
+
+        const ring = document.createElementNS(svgNs, 'rect');
+        ring.setAttribute('x', x);
+        ring.setAttribute('y', y);
+        ring.setAttribute('width', w);
+        ring.setAttribute('height', h);
+        ring.setAttribute('rx', '10');
+        ring.setAttribute('fill', 'none');
+        ring.setAttribute('stroke', '#22d3ee');
+        ring.setAttribute('stroke-width', '2.5');
+        ring.setAttribute('class', 'tutorial-ring-pulse');
+        outlines.appendChild(ring);
       });
 
-      if (window.innerWidth < 768 && firstVisibleEl) {
-        setTimeout(() => {
-          firstVisibleEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 120);
+      let anchorEl = targets[0] || null;
+      let placement = 'below';
+      if (isTutorialMode) {
+        const step = BASE_TUTORIAL_STEPS[currentTutorialStep];
+        if (step) {
+          anchorEl = step.getPillAnchor() || anchorEl;
+          placement = step.placement;
+        }
+      } else if (activeMicroTourTab && MICRO_TOURS[activeMicroTourTab]) {
+        const step = MICRO_TOURS[activeMicroTourTab].steps[activeMicroTourStep];
+        if (step) {
+          anchorEl = step.getTarget() || anchorEl;
+          placement = step.placement;
+        }
+      }
+
+      if (anchorEl) {
+        positionMicroPillNearRect(anchorEl.getBoundingClientRect(), placement);
+      }
+
+      // Position pin & wait tooltip if visible
+      syncPinTooltipPosition();
+    }
+
+    function startSpotlightLoop() {
+      stopSpotlightLoop();
+      const tick = () => {
+        if (!isTutorialMode && !activeMicroTourTab) {
+          tutorialRafId = null;
+          return;
+        }
+        syncSpotlightOverlay();
+        tutorialRafId = requestAnimationFrame(tick);
+      };
+      tutorialRafId = requestAnimationFrame(tick);
+    }
+
+    function stopSpotlightLoop() {
+      if (tutorialRafId !== null) {
+        cancelAnimationFrame(tutorialRafId);
+        tutorialRafId = null;
       }
     }
 
+    function scrollTargetIntoViewMobile(el, forceDesktop = false) {
+      if (!isTutorialMode && !activeMicroTourTab) return;
+      if ((forceDesktop || window.innerWidth < 768) && el && typeof el.scrollIntoView === 'function') {
+        setTimeout(() => {
+          if (!isTutorialMode && !activeMicroTourTab) return;
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 80);
+      }
+    }
+
+    function handleTutorialCaptureClick(e) {
+      if (!isTutorialMode) return;
+
+      const exitBtn = document.getElementById('tutorialExitBtn');
+      if (exitBtn && (e.target === exitBtn || exitBtn.contains(e.target))) {
+        return; // Always allow Exit Tutorial / Skip
+      }
+
+      const step = BASE_TUTORIAL_STEPS[currentTutorialStep];
+      if (!step) return;
+
+      // Step-specific contextual red-shake validation
+      if (step.id === 'select_unit') {
+        const label = e.target.closest ? e.target.closest('#dispatchUnitsList label') : null;
+        if (label) {
+          const reqCat = getTutorialRequiredCategory();
+          if (label.dataset.unitCategory === reqCat) {
+            return; // Allow clicking matching Police unit checkbox
+          }
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          triggerTutorialShake(`Wrong unit — pick ${reqCat}`);
+          return;
+        }
+      }
+
+      if (step.id === 'dispatch_unit') {
+        const pinBtn = document.getElementById('pinAndWaitBtn');
+        if (pinBtn && (e.target === pinBtn || pinBtn.contains(e.target))) {
+          e.preventDefault();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          triggerTutorialShake('Try that later — dispatch now');
+          return;
+        }
+      }
+
+      const targets = step.getTargets();
+      const isInsideTarget = targets.some(t => t && (e.target === t || t.contains(e.target)));
+
+      if (isInsideTarget) {
+        if (step.id === 'track_live') {
+          // Allow tab switch, then finish Base Tutorial cleanly on next tick
+          setTimeout(() => {
+            if (isTutorialMode && currentTutorialStep === 5) {
+              exitTutorialMode(true, true);
+            }
+          }, 0);
+        }
+        return;
+      }
+
+      // Block all inactive clicks and trigger unified red-shake feedback
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      const errMsg = typeof step.getDefaultError === 'function' ? step.getDefaultError() : step.defaultError;
+      triggerTutorialShake(errMsg);
+    }
+
+    function handleMicroTourCaptureClick(e) {
+      if (!activeMicroTourTab) return;
+      const exitBtn = document.getElementById('tutorialExitBtn');
+      if (exitBtn && (e.target === exitBtn || exitBtn.contains(e.target))) {
+        return;
+      }
+      const pill = document.getElementById('tutorialMicroPill');
+      if (pill && (e.target === pill || pill.contains(e.target))) {
+        e.preventDefault();
+        e.stopPropagation();
+        advanceMicroTourStep();
+        return;
+      }
+      const targets = getActiveSpotlightElements();
+      if (targets.some(t => t && (e.target === t || t.contains(e.target)))) {
+        setTimeout(() => {
+          if (activeMicroTourTab) advanceMicroTourStep();
+        }, 0);
+      }
+    }
+
+    function handleFormUnitCheckboxChange(unitId, category, isChecked) {
+      if (!isTutorialMode) return;
+      const step = BASE_TUTORIAL_STEPS[currentTutorialStep];
+      if (!step || step.id !== 'select_unit') return;
+      const reqCat = getTutorialRequiredCategory();
+      if (isChecked && category === reqCat) {
+        advanceTutorialOnAction('SELECT_UNIT');
+      }
+    }
+
+    function renderBaseTutorialStep() {
+      const step = BASE_TUTORIAL_STEPS[currentTutorialStep];
+      if (!step) return;
+
+      if (step.tab) {
+        const viewEl = document.getElementById(`view-${step.tab}`);
+        if (viewEl && viewEl.classList.contains('hidden')) {
+          switchTab(step.tab);
+        }
+      }
+      if (typeof step.onEnter === 'function') step.onEnter();
+
+      clearTimeout(tutorialShakeTimer);
+      const pill = document.getElementById('tutorialMicroPill');
+      if (pill) {
+        pill.classList.add('pointer-events-none');
+        pill.classList.remove('cursor-pointer', 'pointer-events-auto');
+      }
+      const prompt = typeof step.getPrompt === 'function' ? step.getPrompt() : step.prompt;
+      setMicroPillNormalStyle(prompt);
+
+      const exitBtn = document.getElementById('tutorialExitBtn');
+      if (exitBtn) exitBtn.classList.remove('hidden');
+
+      syncSpotlightOverlay();
+      const firstTarget = getActiveSpotlightElements()[0] || step.getPillAnchor();
+      scrollTargetIntoViewMobile(firstTarget);
+    }
+
     function enterTutorialMode(stepIndex = 0) {
+      closeTabTourBanner();
+      endMicroTour(false);
+      dismissPinEventTooltip(false);
+
       isTutorialMode = true;
       incomingCallQueue = [];
-      currentTutorialStep = Math.max(0, Math.min(TUTORIAL_STEPS.length - 1, stepIndex));
-      document.getElementById('tutorialModalOverlay')?.classList.remove('hidden');
-      initTutorialHudDrag();
-      renderTutorialStep();
+      tutorialFilledFields.clear();
+      setTutorialPaused(true);
+
+      // Safe replay handling when shift is already live
+      let targetStep = Math.max(0, Math.min(BASE_TUTORIAL_STEPS.length - 1, stepIndex));
+      if (targetStep === 0 && isShiftActive) {
+        if (!ringingCall) {
+          targetStep = 1;
+        } else if (ringingCall.answered) {
+          targetStep = 2;
+        } else {
+          targetStep = 1;
+        }
+      }
+      currentTutorialStep = targetStep;
+
+      document.removeEventListener('click', handleTutorialCaptureClick, true);
+      document.addEventListener('click', handleTutorialCaptureClick, true);
+
+      renderBaseTutorialStep();
+      startSpotlightLoop();
     }
 
     function openTutorialModal(stepIndex = 0) {
       enterTutorialMode(stepIndex);
     }
 
-    function exitTutorialMode(markSeen = true) {
+    function exitTutorialMode(markSeen = true, fromHandoff = false) {
       isTutorialMode = false;
-      document.getElementById('tutorialModalOverlay')?.classList.add('hidden');
-      clearTutorialHighlights();
+      clearTimeout(tutorialShakeTimer);
+      document.removeEventListener('click', handleTutorialCaptureClick, true);
+      setTutorialPaused(false);
+      stopSpotlightLoop();
+
+      document.getElementById('tutorialSpotlightSvg')?.classList.add('hidden');
+      document.getElementById('tutorialMicroPill')?.classList.add('hidden');
+      document.getElementById('tutorialExitBtn')?.classList.add('hidden');
+
       if (markSeen) {
-        try {
-          localStorage.setItem(TUTORIAL_STORAGE_KEY, 'true');
-        } catch (e) {}
+        markTourSeen(TUTORIAL_STORAGE_KEY);
       }
-      if (isShiftActive) {
+      if (fromHandoff) {
+        showToast('Tutorial complete! Watch your unit respond live.', 'info');
+      } else if (isShiftActive) {
         secondsUntilNextCall = 5;
-        showToast('Training Mode exited — Live Dispatch Shift active!', 'info');
+        showToast('Tutorial exited — Live Dispatch Shift active!', 'info');
       } else {
-        showToast('Training Mode exited — press "Start Shift" whenever ready.', 'info');
+        showToast('Tutorial exited — press "Start Shift" whenever ready.', 'info');
+      }
+    }
+
+    function handleTutorialExitClick() {
+      if (isTutorialMode) {
+        exitTutorialMode(true, false);
+      } else if (activeMicroTourTab) {
+        endMicroTour(true);
       }
     }
 
     function advanceTutorialOnAction(actionName) {
       if (!isTutorialMode) return;
-      if (actionName === 'START_SHIFT' && currentTutorialStep === 0) {
-        currentTutorialStep = 1;
-        renderTutorialStep();
-      } else if (actionName === 'PICKUP_CALL' && currentTutorialStep === 1) {
-        currentTutorialStep = 2;
-        renderTutorialStep();
-      } else if (actionName === 'ASK_QUESTIONS' && currentTutorialStep === 2) {
-        currentTutorialStep = 3;
-        renderTutorialStep();
-      } else if (actionName === 'PIN_AND_HOLD' && currentTutorialStep === 3) {
-        currentTutorialStep = 4;
-        renderTutorialStep();
-      } else if (actionName === 'DISPATCH_UNITS' && currentTutorialStep === 4) {
-        currentTutorialStep = 5;
-        renderTutorialStep();
-      }
-    }
-
-    function renderTutorialStep() {
-      const step = TUTORIAL_STEPS[currentTutorialStep];
+      const step = BASE_TUTORIAL_STEPS[currentTutorialStep];
       if (!step) return;
 
-      if (step.tab) switchTab(step.tab);
-      if (typeof step.onEnter === 'function') step.onEnter();
-      applyTutorialHighlights(step.highlightIds);
-
-      document.getElementById('tutorialStepBadge').textContent = `Step ${currentTutorialStep + 1}/${TUTORIAL_STEPS.length}`;
-      document.getElementById('tutorialStepTitle').textContent = step.title;
-      document.getElementById('tutorialStepIconBox').innerHTML = `<i class="${step.icon}"></i>`;
-      document.getElementById('tutorialStepBody').innerHTML = step.body;
-      document.getElementById('tutorialSpotlightText').textContent = step.spotlightLabel;
-
-      const dotsContainer = document.getElementById('tutorialProgressDots');
-      if (dotsContainer) {
-        dotsContainer.innerHTML = TUTORIAL_STEPS.map((_, idx) => `
-          <button onclick="enterTutorialMode(${idx})" aria-label="Go to step ${idx + 1}" class="h-2 rounded-full transition-all ${
-            idx === currentTutorialStep ? 'w-5 bg-cyan-400' : 'w-2 bg-slate-700 hover:bg-slate-500'
-          }"></button>
-        `).join('');
+      if (actionName === 'START_SHIFT' && step.id === 'start_shift') {
+        currentTutorialStep = 1;
+        renderBaseTutorialStep();
+      } else if (actionName === 'PICKUP_CALL' && step.id === 'answer_call') {
+        currentTutorialStep = 2;
+        renderBaseTutorialStep();
+      } else if (actionName === 'ASK_QUESTIONS' && step.id === 'gather_info') {
+        currentTutorialStep = 3;
+        renderBaseTutorialStep();
+      } else if (actionName === 'SELECT_UNIT' && step.id === 'select_unit') {
+        currentTutorialStep = 4;
+        renderBaseTutorialStep();
+      } else if (actionName === 'DISPATCH_UNITS' && step.id === 'dispatch_unit') {
+        // Unfreeze timers as the unit rolls out toward the incident
+        setTutorialPaused(false);
+        currentTutorialStep = 5;
+        renderBaseTutorialStep();
       }
-
-      const prevBtn = document.getElementById('tutorialPrevBtn');
-      const nextBtn = document.getElementById('tutorialNextBtn');
-      if (prevBtn) prevBtn.classList.toggle('hidden', currentTutorialStep === 0);
-      if (nextBtn) {
-        if (currentTutorialStep === TUTORIAL_STEPS.length - 1) {
-          nextBtn.innerHTML = `<i class="fa-solid fa-check mr-1"></i> <span class="hidden sm:inline">Graduate to Live Shift</span><span class="sm:hidden">Graduate</span>`;
-          nextBtn.className = 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-emerald-950 transition active:scale-95 whitespace-nowrap';
-        } else {
-          nextBtn.innerHTML = `Next <i class="fa-solid fa-arrow-right ml-1"></i>`;
-          nextBtn.className = 'bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-bold px-2.5 py-1.5 rounded-lg text-xs uppercase tracking-wider shadow-lg shadow-cyan-950 transition active:scale-95 whitespace-nowrap';
-        }
-      }
-      clampTutorialHudPosition();
     }
 
-    function nextTutorialStep() {
-      if (currentTutorialStep < TUTORIAL_STEPS.length - 1) {
-        currentTutorialStep++;
-        renderTutorialStep();
+    // ---- LAYER 2: OPTIONAL JUST-IN-TIME MICRO-TOURS ----
+    function hasLiveCallOrUrgentTimers() {
+      if (ringingCall) return true;
+      if (openIncidents.some(i => !i.dispatched && i.deadlineRemaining > 0)) return true;
+      if (fleet.some(u => u.status === 'EN_ROUTE' || u.status === 'ON_SCENE' || u.status === 'COOLDOWN')) return true;
+      return false;
+    }
+
+    function maybeShowTabTourPrompt(tabId) {
+      if (isTutorialMode || activeMicroTourTab) return;
+      const tour = MICRO_TOURS[tabId];
+      const storageKey = TOUR_STORAGE_KEYS[tabId];
+      if (!tour || !storageKey) return;
+      if (isTourSeen(storageKey)) {
+        if (pendingTourTab && pendingTourTab !== tabId) closeTabTourBanner();
+        return;
+      }
+
+      pendingTourTab = tabId;
+      pendingTourNeedsPause = hasLiveCallOrUrgentTimers();
+
+      const banner = document.getElementById('tabTourBanner');
+      const textEl = document.getElementById('tabTourBannerText');
+      const acceptBtn = document.getElementById('tabTourAcceptBtn');
+      if (!banner || !textEl || !acceptBtn) return;
+
+      if (pendingTourNeedsPause) {
+        textEl.textContent = 'Pause live call for a quick tour?';
+        acceptBtn.textContent = 'Pause & Show Me';
       } else {
-        exitTutorialMode(true);
+        textEl.textContent = `Quick tour of ${tour.label}?`;
+        acceptBtn.textContent = 'Show Me';
+      }
+      banner.classList.remove('hidden');
+    }
+
+    function closeTabTourBanner() {
+      document.getElementById('tabTourBanner')?.classList.add('hidden');
+      pendingTourTab = null;
+      pendingTourNeedsPause = false;
+    }
+
+    function skipTabTourPrompt() {
+      if (pendingTourTab && TOUR_STORAGE_KEYS[pendingTourTab]) {
+        markTourSeen(TOUR_STORAGE_KEYS[pendingTourTab]);
+      }
+      closeTabTourBanner();
+    }
+
+    function acceptTabTourPrompt() {
+      const tabId = pendingTourTab;
+      const shouldPause = pendingTourNeedsPause;
+      closeTabTourBanner();
+      if (!tabId || !MICRO_TOURS[tabId]) return;
+      startMicroTour(tabId, shouldPause);
+    }
+
+    function startMicroTour(tabId, shouldPause = false) {
+      activeMicroTourTab = tabId;
+      activeMicroTourStep = 0;
+      if (shouldPause) setTutorialPaused(true);
+
+      const pill = document.getElementById('tutorialMicroPill');
+      if (pill) {
+        pill.classList.remove('pointer-events-none');
+        pill.classList.add('pointer-events-auto', 'cursor-pointer');
+      }
+      const exitBtn = document.getElementById('tutorialExitBtn');
+      if (exitBtn) exitBtn.classList.remove('hidden');
+
+      document.removeEventListener('click', handleMicroTourCaptureClick, true);
+      document.addEventListener('click', handleMicroTourCaptureClick, true);
+
+      renderMicroTourStep();
+      startSpotlightLoop();
+    }
+
+    function renderMicroTourStep() {
+      const tour = MICRO_TOURS[activeMicroTourTab];
+      if (!tour) { endMicroTour(true); return; }
+      const step = tour.steps[activeMicroTourStep];
+      if (!step) { endMicroTour(true); return; }
+
+      setMicroPillNormalStyle(step.prompt);
+      syncSpotlightOverlay();
+      const target = typeof step.getTarget === 'function' ? step.getTarget() : null;
+      scrollTargetIntoViewMobile(target, Boolean(step.alwaysScroll));
+    }
+
+    function advanceMicroTourStep() {
+      const tour = MICRO_TOURS[activeMicroTourTab];
+      if (!tour) { endMicroTour(true); return; }
+      if (activeMicroTourStep < tour.steps.length - 1) {
+        activeMicroTourStep++;
+        renderMicroTourStep();
+      } else {
+        endMicroTour(true);
       }
     }
 
-    function prevTutorialStep() {
-      if (currentTutorialStep > 0) {
-        currentTutorialStep--;
-        renderTutorialStep();
+    function endMicroTour(markSeen = true) {
+      if (markSeen && activeMicroTourTab && TOUR_STORAGE_KEYS[activeMicroTourTab]) {
+        markTourSeen(TOUR_STORAGE_KEYS[activeMicroTourTab]);
+      }
+      activeMicroTourTab = null;
+      activeMicroTourStep = 0;
+      document.removeEventListener('click', handleMicroTourCaptureClick, true);
+
+      if (!isTutorialMode) {
+        setTutorialPaused(false);
+        stopSpotlightLoop();
+        document.getElementById('tutorialSpotlightSvg')?.classList.add('hidden');
+        document.getElementById('tutorialMicroPill')?.classList.add('hidden');
+        document.getElementById('tutorialExitBtn')?.classList.add('hidden');
+      }
+    }
+
+    // ---- LAYER 2: FIRST-EVENT PROMPTS ----
+    function maybeShowFirstBackupPrompt(backupCallId) {
+      if (isTutorialMode || isTourSeen(TOUR_STORAGE_KEYS.backup)) return;
+      pausedBackupCallId = backupCallId;
+      document.getElementById('backupEventBadge')?.classList.remove('hidden');
+    }
+
+    function dismissBackupEventBadge() {
+      const wasVisible = !document.getElementById('backupEventBadge')?.classList.contains('hidden');
+      document.getElementById('backupEventBadge')?.classList.add('hidden');
+      if (pausedBackupCallId) {
+        pausedBackupCallId = null;
+        markTourSeen(TOUR_STORAGE_KEYS.backup);
+      } else if (wasVisible) {
+        markTourSeen(TOUR_STORAGE_KEYS.backup);
+      }
+    }
+
+    function syncPinTooltipPosition() {
+      const tip = document.getElementById('pinWaitEventTooltip');
+      const btn = document.getElementById('pinAndWaitBtn');
+      if (!tip || tip.classList.contains('hidden') || !btn) return;
+      const r = btn.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return;
+      const tw = tip.offsetWidth || 190;
+      const th = tip.offsetHeight || 28;
+      const margin = 8;
+      const left = Math.min(Math.max(margin, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - margin);
+      const top = Math.max(margin, r.top - th - 8);
+      tip.style.left = `${Math.round(left)}px`;
+      tip.style.top = `${Math.round(top)}px`;
+    }
+
+    function maybeShowFirstPinTooltip() {
+      if (isTutorialMode || isTourSeen(TOUR_STORAGE_KEYS.pin)) return;
+      const tip = document.getElementById('pinWaitEventTooltip');
+      if (!tip) return;
+      tip.classList.remove('hidden');
+      syncPinTooltipPosition();
+      clearTimeout(pinTooltipAutoHideTimer);
+      pinTooltipAutoHideTimer = setTimeout(() => {
+        dismissPinEventTooltip(true);
+      }, 7000);
+    }
+
+    function dismissPinEventTooltip(markSeen = false) {
+      clearTimeout(pinTooltipAutoHideTimer);
+      document.getElementById('pinWaitEventTooltip')?.classList.add('hidden');
+      if (markSeen) {
+        markTourSeen(TOUR_STORAGE_KEYS.pin);
       }
     }
 
@@ -3272,12 +3972,17 @@
     // ==========================================
     window.addEventListener('resize', () => {
       resizeTacticalCanvases();
-      clampTutorialHudPosition();
+      if (isTutorialMode || activeMicroTourTab) syncSpotlightOverlay();
+      syncPinTooltipPosition();
     });
+
+    window.addEventListener('scroll', () => {
+      if (isTutorialMode || activeMicroTourTab) syncSpotlightOverlay();
+      syncPinTooltipPosition();
+    }, true);
 
     window.addEventListener('load', async () => {
       document.getElementById('fullFallbackCanvas')?.addEventListener('click', handleMapCanvasClick);
-      initTutorialHudDrag();
       loadGuestProgressFromLocalStorage();
       renderFleetGrid();
       renderShopUI();
@@ -3287,14 +3992,12 @@
       requestAnimationFrame(canvasAnimationLoop);
       await initSupabaseAuth();
 
-      // Auto-launch hands-on Training Mode on first visit
-      let tutorialSeen = false;
-      try {
-        tutorialSeen = localStorage.getItem(TUTORIAL_STORAGE_KEY) === 'true';
-      } catch (e) {}
-
-      if (!tutorialSeen) {
+      // Auto-launch Base Tutorial on first visit
+      if (!isTourSeen(TUTORIAL_STORAGE_KEY)) {
+        undockShiftButtonToCenter();
         enterTutorialMode(0);
+      } else {
+        dockShiftButtonImmediately();
       }
     });
   </script>
